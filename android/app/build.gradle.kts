@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.longhangoc.nextpult"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "0.28"
+        versionCode = 29
+        versionName = "0.29"
     }
     buildFeatures { compose = true }
     androidResources { generateLocaleConfig = true } // per-app language in system settings

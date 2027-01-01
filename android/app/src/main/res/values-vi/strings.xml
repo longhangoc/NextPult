@@ -204,4 +204,6 @@
     <string name="wake_reply">Bật sáng màn hình khi trả lời hộ</string>
     <string name="wake_reply_detail">Vài giây, để app nhắn tin gửi đi được thật</string>
     <string name="edit_apps">Thay đổi ứng dụng</string>
+    <string name="need_app_battery">Để trả lời được khi tắt màn hình, hãy đặt pin của các app này thành Không hạn chế: Thông tin ứng dụng → Mức sử dụng pin → Cho phép sử dụng trong nền.</string>
+    <string name="open_app_battery">Mở %1$s</string>
 </resources>

@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -217,9 +218,10 @@ private fun Bubble(activity: MainActivity, row: JSONObject, ends: Boolean) {
     val mine = row.optBoolean("mine")
     val colors = MaterialTheme.colorScheme
     val point = if (ends) 5.dp else 18.dp
+    var open by remember { mutableStateOf(false) }
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, point, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, point)
     Column(Modifier.fillMaxWidth().padding(bottom = if (ends) 8.dp else 0.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-        Surface(Modifier.widthIn(max = 300.dp), shape, color = if (mine) colors.primary else colors.surfaceContainerLow) {
+        Surface(Modifier.widthIn(max = 300.dp).clip(shape).clickable { open = !open }, shape, color = if (mine) colors.primary else colors.surfaceContainerLow) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (row.optBoolean("call")) {
                     Icon(Icons.Filled.Call, stringResource(R.string.call_label), Modifier.padding(end = 8.dp).size(18.dp))
@@ -241,10 +243,10 @@ private fun Bubble(activity: MainActivity, row: JSONObject, ends: Boolean) {
             }
         }
         val failed = row.optString("status") == "failed"
-        // A delivered reply needs no more than that word; how long it took is for when something is wrong.
+        // How long a delivered reply took is shown when its bubble is tapped.
         val sent = row.optString("status") == "sent"
-        val detail = row.optString("reason").takeIf { it.isNotEmpty() && !sent }
-        if (ends || (mine && !sent)) {
+        val detail = row.optString("reason").takeIf { it.isNotEmpty() && (!sent || open) }
+        if (ends || open || (mine && !sent)) {
             Text(
                 listOfNotNull(clock(row.optLong("at")), state?.let { stringResource(it) }, detail).joinToString(" · "),
                 Modifier.widthIn(max = 300.dp).padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium,

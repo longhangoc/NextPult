@@ -488,6 +488,22 @@ private fun Send(activity: MainActivity, tick: Int) {
             if (!unrestricted) {
                 Needed(ImageVector.vectorResource(R.drawable.ic_battery), R.string.need_background, R.string.allow_background) { activity.openBatteryRequest() }
             }
+            // Without this the messaging app has about 30 seconds of network per reply while the phone sleeps.
+            val limited = remember(tick) { store.replyApps.filter { it in store.allowedApps && !activity.ignoresBatteryLimits(it) }.sorted() }
+            if (limited.isNotEmpty()) {
+                Section {
+                    Row {
+                        IconTile(ImageVector.vectorResource(R.drawable.ic_battery), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                        Spacer(Modifier.width(14.dp))
+                        Text(stringResource(R.string.need_app_battery), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    limited.forEach { pkg ->
+                        FilledTonalButton({ activity.openAppInfo(pkg) }, Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.open_app_battery, remember(pkg) { activity.appName(pkg) }))
+                        }
+                    }
+                }
+            }
             Section {
                 val allowed = remember(tick) { store.allowedApps }
                 Text(stringResource(R.string.choose_apps, allowed.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -535,11 +551,7 @@ private fun SelectedApps(activity: MainActivity, allowed: Set<String>, onClick: 
     }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(icons, key = { it.first }) { (pkg, icon) ->
-            val name = remember(pkg) {
-                runCatching {
-                    activity.packageManager.getApplicationInfo(pkg, 0).loadLabel(activity.packageManager).toString()
-                }.getOrDefault(pkg)
-            }
+            val name = remember(pkg) { activity.appName(pkg) }
             Image(icon, name, Modifier.animateItem().size(44.dp).clip(CircleShape).clickable(onClick = onClick))
         }
     }

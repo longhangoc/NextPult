@@ -87,6 +87,9 @@ class Store(private val context: Context) {
     var pairing: Pairing?
         get() = string("pairing")?.let(::parsePairing)
         set(v) = put("pairing", v?.toQr())
+    var replyApps: Set<String> // apps seen offering a reply button
+        get() = prefs.getStringSet("replyApps", null).orEmpty()
+        set(v) = prefs.edit().putStringSet("replyApps", v).apply()
     var allowedApps: Set<String>
         get() = prefs.getStringSet("apps", null).orEmpty()
         set(v) = prefs.edit().putStringSet("apps", v).apply()

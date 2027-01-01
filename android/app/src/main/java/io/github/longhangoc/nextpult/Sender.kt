@@ -52,6 +52,8 @@ class Listener : NotificationListenerService() {
     private fun remember(sbn: StatusBarNotification) {
         if (sbn.packageName !in Store(this).allowedApps) return
         val action = replyAction(sbn.notification) ?: return
+        val store = Store(this)
+        if (sbn.packageName !in store.replyApps) store.replyApps += sbn.packageName
         replies.put(sbn.key, titleOf(sbn.notification), Reply(sbn.packageName, action.actionIntent, action.remoteInputs))
     }
 
@@ -191,7 +193,7 @@ fun handleReply(context: Context, reply: Msg.Reply, lowered: Boolean) {
     // Keeps the phone awake long enough for the messaging app to send, even with the screen off.
     context.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nextpult:reply")
-        .acquire(30_000)
+        .acquire(40_000)
     val started = SystemClock.elapsedRealtime()
     val problem = if (!acceptReply(reply, now, seen)) {
         context.getString(R.string.reply_old)
@@ -223,7 +225,7 @@ private fun wakeScreen(context: Context, store: Store) {
 
 /** Waits a little for the messaging app to update or remove the notification it was answered from. */
 private fun appReacted(id: String, since: Long): Boolean {
-    repeat(30) {
+    repeat(75) { // 15 seconds
         if ((Listener.instance?.touched?.get(id) ?: 0) > since) return true
         Thread.sleep(200)
     }
@@ -279,7 +281,9 @@ private fun deliver(context: Context, store: Store, reply: Msg.Reply): String? {
     if (button.pkg !in store.allowedApps) return context.getString(R.string.original_gone)
     val inputs = button.inputs.filter { it.allowFreeFormInput }.toTypedArray()
     val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
-    val fill = Intent()
+    // As the system's own reply box does. Without it the app runs at low priority, and while it is
+    // frozen in the background Android may hold the reply back for two minutes.
+    val fill = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
     RemoteInput.addResultsToIntent(inputs, fill, results)
     if (Build.VERSION.SDK_INT >= 28) RemoteInput.setResultsSource(fill, RemoteInput.SOURCE_FREE_FORM_INPUT)
     button.intent.send(context, 0, fill)

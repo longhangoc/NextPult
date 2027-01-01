@@ -205,4 +205,6 @@
     <string name="wake_reply">Light the screen when replying</string>
     <string name="wake_reply_detail">For a few seconds, so the messaging app can really send</string>
     <string name="edit_apps">Change apps</string>
+    <string name="need_app_battery">To send replies with the screen off, set these apps\' battery use to Unrestricted: App info → App battery usage → Allow background usage.</string>
+    <string name="open_app_battery">Open %1$s</string>
 </resources>

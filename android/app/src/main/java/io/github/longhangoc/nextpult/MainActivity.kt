@@ -157,7 +157,14 @@ class MainActivity : ComponentActivity() {
         Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             ?.split(':')?.any { it.startsWith("$packageName/") } == true
 
-    fun ignoresBatteryLimits() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+    fun ignoresBatteryLimits(pkg: String = packageName) = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(pkg)
+
+    /** Android lets no app change this for another one, so the owner has to. */
+    fun openAppInfo(pkg: String) =
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
+
+    fun appName(pkg: String) =
+        runCatching { packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString() }.getOrDefault(pkg)
 
     fun openListenerSettings() = startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 
