@@ -113,10 +113,12 @@ fun sendHello(context: Context) {
 }
 
 @Synchronized
-fun handleReply(context: Context, reply: Msg.Reply) {
+fun handleReply(context: Context, reply: Msg.Reply, lowered: Boolean) {
     val store = Store(context)
     val now = System.currentTimeMillis()
-    val delay = "máy gửi nhận sau ${(now - reply.at) / 1000} giây" // tells a slow delivery from a slow app
+    // Tells a slow delivery from a slow app, and whether FCM downgraded the message.
+    val delay = "máy gửi nhận sau ${(now - reply.at) / 1000} giây, " +
+        if (lowered) "Google đã hạ ưu tiên" else "ưu tiên giữ nguyên"
     val recent = store.seenReplies.filter { now - it.substringAfter(' ').toLong() < 20 * 60_000 }.toSet()
     val seen = recent.map { it.substringBefore(' ') }.toSet()
     if (reply.rid in seen) return

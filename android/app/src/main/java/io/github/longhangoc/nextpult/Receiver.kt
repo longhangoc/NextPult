@@ -22,7 +22,11 @@ class Receiver : FirebaseMessagingService() {
             return
         }
         if (sending) {
-            if (msg is Msg.Reply) handleReply(this, msg)
+            if (msg is Msg.Reply) {
+                val lowered = message.originalPriority == RemoteMessage.PRIORITY_HIGH &&
+                    message.priority != RemoteMessage.PRIORITY_HIGH
+                handleReply(this, msg, lowered)
+            }
             return
         }
         when (msg) {
