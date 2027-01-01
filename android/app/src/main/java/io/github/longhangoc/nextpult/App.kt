@@ -41,10 +41,13 @@ class App : Application() {
 
 const val REPLY_KEY = "reply"
 
-/** [replyTo] adds an inline reply button for that source notification. */
+/**
+ * [chat] stacks messages like a messaging app ([mine] marks the user's own);
+ * [replyTo] adds an inline reply button for that source notification.
+ */
 fun Context.show(
     tag: String, title: String, text: String, app: String? = null, pkg: String? = null,
-    replyTo: String? = null, quiet: Boolean = false,
+    replyTo: String? = null, quiet: Boolean = false, chat: Boolean = false, mine: Boolean = false,
 ) {
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel("mirror", "Thông báo nhận", NotificationManager.IMPORTANCE_HIGH))
@@ -53,11 +56,31 @@ fun Context.show(
         .setSmallIcon(R.drawable.ic_stat)
         .setContentTitle(title)
         .setContentText(text)
-        .setStyle(Notification.BigTextStyle().bigText(text))
         .setSubText(app)
         .setContentIntent(open)
         .setAutoCancel(true)
         .setOnlyAlertOnce(quiet)
+    if (chat) {
+        // Continue the conversation already on screen; once dismissed it starts over.
+        val shown = manager.activeNotifications.firstOrNull { it.tag == tag }?.notification
+        @Suppress("DEPRECATION") // the Person overloads need API 28
+        // Reading the style back needs Android 9; older phones show the latest message only.
+        val previous = if (Build.VERSION.SDK_INT >= 28 && shown != null) {
+            Notification.Builder.recoverBuilder(this, shown).style as? Notification.MessagingStyle
+        } else {
+            null
+        }
+        val style = previous ?: Notification.MessagingStyle("Bạn")
+        val sender = if (mine) null else title
+        val last = style.messages.lastOrNull()
+        @Suppress("DEPRECATION")
+        if (last?.text?.toString() != text || last.sender?.toString() != sender) {
+            style.addMessage(text, System.currentTimeMillis(), sender)
+        }
+        builder.setStyle(style).setCategory(Notification.CATEGORY_MESSAGE)
+    } else {
+        builder.setStyle(Notification.BigTextStyle().bigText(text))
+    }
     pkg?.let { History.icon(this, it) }?.takeIf { it.exists() }?.let { builder.setLargeIcon(BitmapFactory.decodeFile(it.path)) }
     // Below Android 12 a notification action cannot require unlocking, so replying happens in the app.
     if (replyTo != null && Build.VERSION.SDK_INT >= 31) {

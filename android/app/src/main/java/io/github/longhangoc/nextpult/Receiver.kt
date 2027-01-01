@@ -27,7 +27,10 @@ class Receiver : FirebaseMessagingService() {
         }
         when (msg) {
             is Msg.Note -> {
-                show(msg.id, msg.title, msg.text, msg.app, msg.pkg, msg.id.takeIf { msg.canReply && store.peerToken != null })
+                show(
+                    msg.id, msg.title, msg.text, msg.app, msg.pkg,
+                    replyTo = msg.id.takeIf { msg.canReply && store.peerToken != null }, chat = msg.canReply,
+                )
                 History.add(this, entry(msg, System.currentTimeMillis()))
                 store.error(null)
                 store.event("Nhận")
@@ -71,7 +74,10 @@ class ReplyReceiver : BroadcastReceiver() {
         if (text.isNullOrBlank() || id == null) return
         val title = intent.getStringExtra("title").orEmpty()
         // Reposting stops the spinner on the notification.
-        context.show(id, title, "Bạn: $text", intent.getStringExtra("app"), intent.getStringExtra("pkg"), quiet = true)
+        context.show(
+            id, title, text, intent.getStringExtra("app"), intent.getStringExtra("pkg"),
+            replyTo = id, quiet = true, chat = true, mine = true,
+        )
         val done = goAsync() // the history write is file I/O
         thread {
             try {
