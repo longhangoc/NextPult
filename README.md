@@ -1,57 +1,65 @@
 # NextPult
 
-Chuyển thông báo từ máy Android này (máy gửi) sang máy Android khác (máy nhận), kể cả khi ở xa nhau.
-Nội dung được mã hoá đầu cuối. Mỗi người dùng máy chủ của riêng mình: một dự án Firebase và một Cloudflare Worker, đều miễn phí.
+**English** · [Tiếng Việt](README.vi.md)
 
-Cả hai máy cần Android 8 trở lên và Google Play Services.
+Forward notifications from one Android phone (the sender) to another (the receiver), even when they are far apart,
+and reply to messages from the receiver.
 
-File APK chưa được phát hành; tự build bằng lệnh ở mục Phát triển (`android/app/build/outputs/apk/debug/`).
+- End-to-end encrypted: only your two phones hold the key.
+- No shared server: you run your own Firebase project and Cloudflare Worker, both on free tiers.
+- Original app icons, notification history, light and dark themes.
 
-## 1. Tạo dự án Firebase
-1. Vào https://console.firebase.google.com, tạo dự án (không cần Google Analytics).
-2. Thêm app **Android** với tên gói `io.github.longhangoc.nextpult`, tải `google-services.json`.
-3. Project settings → **Service accounts** → **Generate new private key**, tải file khoá.
+Both phones need Android 8 or later and Google Play services. The app's interface is currently in Vietnamese.
 
-<!-- Ảnh cần chụp: tạo dự án, thêm app Android, tạo khoá -->
+## Install
+Download the APK from [Releases](https://github.com/longhangoc/NextPult/releases/latest) on both phones.
+Later versions can be installed from inside the app: **Cài đặt** (Settings) → **Cập nhật ứng dụng** (Update app).
 
-File khoá là bí mật: không gửi cho ai, dán xong thì xoá.
+## 1. Create a Firebase project
+1. Go to https://console.firebase.google.com and create a project (Google Analytics is not needed).
+2. Add an **Android** app with the package name `io.github.longhangoc.nextpult` and download `google-services.json`.
+3. Project settings → **Service accounts** → **Generate new private key**, and download the key file.
 
-## 2. Triển khai Worker
+<!-- Screenshots needed: create project, add Android app, generate key -->
+
+The key file is a secret: do not send it to anyone, and delete it once you have pasted it.
+
+## 2. Deploy the Worker
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/longhangoc/NextPult/tree/main/worker)
 
-Dán nội dung hai file vào:
+Paste the contents of the two files into:
 - `GOOGLE_SERVICES`: `google-services.json`
-- `SERVICE_ACCOUNT`: file khoá
+- `SERVICE_ACCOUNT`: the key file
 
-<!-- Ảnh cần chụp: form Deploy, trang Variables and Secrets -->
+<!-- Screenshots needed: Deploy form, Variables and Secrets page -->
 
-Nếu cần sửa sau này: Cloudflare → Workers & Pages → Worker của bạn → Settings → Variables and Secrets.
+To change them later: Cloudflare → Workers & Pages → your Worker → Settings → Variables and Secrets.
 
-Kiểm tra: mở `https://<worker>/config` thấy `projectId`, `appId`, `apiKey`, `senderId`.
+Check: `https://<worker>/config` shows `projectId`, `appId`, `apiKey` and `senderId`.
 
-Ai biết địa chỉ Worker đều có thể dùng nó, nên đừng đăng công khai.
+Anyone who knows the Worker address can use it, so do not publish it.
 
-## 3. Ghép hai máy
-1. **Máy nhận:** cài app, chọn **Nhận thông báo**, quét mã trên `https://<worker>/` hoặc gõ địa chỉ.
-2. **Máy gửi:** cài app, chọn **Gửi thông báo đi**, quét mã đang hiện trên máy nhận.
-3. Trên máy gửi: cấp quyền đọc thông báo, cho phép chạy nền, chọn ứng dụng được chuyển, bấm **Gửi thử**.
+## 3. Pair the two phones
+1. **Receiver:** open the app, choose **Nhận thông báo** (Receive), then scan the code on `https://<worker>/` or type the address.
+2. **Sender:** open the app, choose **Gửi thông báo đi** (Send), and scan the code shown on the receiver.
+3. On the sender: grant notification access, allow background running, choose the apps to forward, and tap **Gửi thử** (Send test).
 
-<!-- Ảnh cần chụp: chọn vai trò, mã QR trên máy nhận, màn hình máy gửi -->
+<!-- Screenshots needed: role choice, QR code on the receiver, sender screen -->
 
-Nếu không bật được quyền đọc thông báo (Android 13+): Thông tin ứng dụng → ⋮ → **Cho phép cài đặt bị hạn chế**.
+If notification access is greyed out (Android 13+): App info → ⋮ → **Allow restricted settings**.
 
 ## Xiaomi, Oppo, Vivo
-Các máy này hay tắt app chạy nền. Trong Thông tin ứng dụng, bật **Tự khởi chạy**, đặt pin thành **Không giới hạn**,
-rồi khoá app trong màn hình đa nhiệm. ROM nội địa còn phải bật **Dịch vụ cơ bản của Google**.
+These phones often kill background apps. In App info, turn on **Autostart**, set the battery to **No restrictions**,
+then lock the app in the recent apps screen. Chinese ROMs also need **Basic Google services** turned on.
 
-## Giới hạn
-- Không chuyển ảnh trong thông báo, không xoá đồng bộ.
-- Trả lời được khi app gốc có nút trả lời và thông báo còn trên máy gửi.
-- Android 15 trở lên có thể che mã OTP đối với app bên thứ ba.
-- Máy nhận đổi mã thì máy gửi phải quét lại.
+## Limitations
+- Images in notifications are not forwarded, and dismissing is not synced.
+- Replying works when the original app offers a reply button and the notification is still on the sender.
+- Android 15 and later may hide one-time codes from third-party apps.
+- If the receiver gets a new pairing code, the sender has to scan it again.
 
-## Phát triển
+## Development
 ```
 cd worker && npm ci && npm test
 cd android && ./gradlew testDebugUnitTest assembleDebug
