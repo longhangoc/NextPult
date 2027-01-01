@@ -192,6 +192,8 @@ private fun Status(activity: MainActivity, tick: Int) {
     val blocked = remember(tick) {
         !activity.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     }
+    val version = remember { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }
+    Text("Phiên bản $version", style = MaterialTheme.typography.labelMedium)
     Text(event ?: if (store.role == "send") "Chưa gửi tin nào" else "Chưa nhận tin nào")
     error?.let { Text("Lỗi: $it", color = MaterialTheme.colorScheme.error) }
     if (blocked) {
@@ -298,7 +300,10 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                 Text("$head · $time", style = MaterialTheme.typography.labelMedium)
                 if (!mine) Text(item.optString("title"), style = MaterialTheme.typography.titleMedium)
                 Text(item.optString("text"))
-                item.optString("reason").takeIf { it.isNotEmpty() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                item.optString("reason").takeIf { it.isNotEmpty() }?.let {
+                    val failed = item.optString("status") == "failed"
+                    Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline)
+                }
                 if (!mine && item.optBoolean("canReply") && activity.store.peerToken != null) {
                     TextButton(onReply, Modifier.align(Alignment.End)) { Text("Trả lời") }
                 }

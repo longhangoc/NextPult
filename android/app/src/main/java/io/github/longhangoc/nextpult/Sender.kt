@@ -116,6 +116,7 @@ fun sendHello(context: Context) {
 fun handleReply(context: Context, reply: Msg.Reply) {
     val store = Store(context)
     val now = System.currentTimeMillis()
+    val delay = "máy gửi nhận sau ${(now - reply.at) / 1000} giây" // tells a slow delivery from a slow app
     val recent = store.seenReplies.filter { now - it.substringAfter(' ').toLong() < 20 * 60_000 }.toSet()
     val seen = recent.map { it.substringBefore(' ') }.toSet()
     if (reply.rid in seen) return
@@ -131,7 +132,7 @@ fun handleReply(context: Context, reply: Msg.Reply) {
     }
     if (problem == null) store.event("Đã trả lời") else store.error("Không trả lời được: $problem")
     showReplied(context, reply, problem)
-    sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem.orEmpty()))
+    sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem?.let { "$it ($delay)" } ?: delay))
 }
 
 /**
