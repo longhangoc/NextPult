@@ -13,7 +13,6 @@ import android.os.SystemClock
 import kotlin.concurrent.thread
 
 private const val EVERY = 15 * 60_000L
-private const val LOST_AFTER = 45 * 60_000L // three missed signals
 private const val LOW_BATTERY = 15
 
 // Alarms that may fire in Doze; ordinary background jobs are held back for hours there.
@@ -91,4 +90,15 @@ fun onPing(context: Context, ping: Msg.Ping) {
         manager.cancel("battery", 0)
     }
     alarm(context, Watchdog::class.java, LOST_AFTER)
+}
+
+/** A restart or an app update drops every alarm, so the receiver's watchdog has to be set again. */
+class Restart : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val store = Store(context)
+        // A battery level means this sender does send signals.
+        if (store.role != "recv" || store.peerToken == null || store.senderBattery < 0) return
+        alarm(context, Watchdog::class.java, restartDelay(System.currentTimeMillis() - store.senderSeen))
+    }
 }

@@ -258,3 +258,27 @@ fun searchHistory(rows: List<JSONObject>, query: String, app: String?): List<JSO
             listOf("app", "title", "text").any { plain(row.optString(it)).contains(needle) }
     }
 }
+
+private val CODE_WORDS = Regex(
+    """(?<!\p{L})(otp|mã|ma xac|code|passcode|pin|verification|xác nhận|xác thực)(?!\p{L})""",
+    RegexOption.IGNORE_CASE,
+)
+
+// 4 to 8 digits, or two groups of 3; not part of a longer or punctuated number, and not an amount of money.
+private val CODE = Regex(
+    """(?<![\d.,/:])(\d{3}[ -]\d{3}|\d{4,8})(?![.,/:]?\d)(?!\s?(?:vnd|vnđ|đ|usd|k)(?!\p{L}))""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** The one-time code in a notification, or null. Takes the first number after a keyword, else the first one. */
+fun otpCode(title: String, text: String): String? {
+    val all = "$title\n$text"
+    val keyword = CODE_WORDS.find(all) ?: return null
+    val found = CODE.find(all, keyword.range.last + 1) ?: CODE.find(all) ?: return null
+    return found.value.filter { it.isDigit() }
+}
+
+const val LOST_AFTER = 45 * 60_000L // three missed signals from the sender
+
+/** How long the watchdog waits after a restart: what is left, but at least one signal interval and a bit. */
+fun restartDelay(silent: Long) = maxOf(LOST_AFTER - silent, 20 * 60_000L)

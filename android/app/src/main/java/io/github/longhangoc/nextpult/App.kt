@@ -6,6 +6,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -13,6 +16,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.PersistableBundle
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import org.json.JSONObject
@@ -99,6 +103,13 @@ fun Context.show(
                 .build(),
         )
     }
+    val code = if (pkg != null && !mine) otpCode(title, text) else null // pkg: only mirrored notifications
+    if (code != null) {
+        val copy = Intent(this, CopyReceiver::class.java)
+            .setData(Uri.fromParts("nextpult-copy", tag, null)).putExtra("code", code)
+        val pending = PendingIntent.getBroadcast(this, 0, copy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        builder.addAction(Notification.Action.Builder(null, getString(R.string.copy_code, code), pending).build())
+    }
     // Android silently drops new notifications once an app has about 50 on screen.
     val active = manager.activeNotifications.map { (it.tag ?: "") to it.postTime }
     toCancel(active, tag, 40).forEach { manager.cancel(it, 0) }
@@ -131,4 +142,17 @@ fun Context.showCall(tag: String, title: String, text: String, app: String, pkg:
     val notification = builder.build()
     notification.flags = notification.flags or Notification.FLAG_INSISTENT // keep ringing
     manager.notify(tag, 0, notification)
+}
+
+fun Context.copyCode(code: String) {
+    val clip = ClipData.newPlainText("OTP", code)
+    // Keeps the code out of the clipboard preview; the constant itself needs API 33.
+    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+}
+
+class CopyReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("code")?.let(context::copyCode)
+    }
 }

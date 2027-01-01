@@ -601,6 +601,12 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                     val failed = item.optString("status") == "failed"
                     Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline)
                 }
+                val code = remember(item) { if (mine) null else otpCode(item.optString("title"), item.optString("text")) }
+                if (code != null) {
+                    FilledTonalButton({ activity.copyCode(code) }, Modifier.align(Alignment.End)) {
+                        Text(stringResource(R.string.copy_code, code))
+                    }
+                }
                 // Only a definite failure: anything else may still arrive, and would then be sent twice.
                 if (mine && item.optString("status") == "failed" && item.optString("title").isNotEmpty()) {
                     TextButton({

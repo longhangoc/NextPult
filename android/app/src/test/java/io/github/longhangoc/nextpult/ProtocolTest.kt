@@ -228,4 +228,37 @@ class ProtocolTest {
         assertEquals(listOf(b), searchHistory(rows, "", "Gmail"))
         assertEquals(emptyList<Any>(), searchHistory(rows, "otp", "Messenger"))
     }
+
+    @Test fun findsOneTimeCodes() {
+        for ((title, text, code) in listOf(
+            Triple("Google", "G-483920 is your Google verification code.", "483920"),
+            Triple("Facebook", "123 456 là mã xác nhận của bạn", "123456"),
+            Triple("VCB", "Ma OTP la 482913, het han sau 2 phut", "482913"),
+            Triple("Bank", "So tien 500000 VND toi TK 0123456789. Ma OTP: 7741", "7741"),
+            Triple("Shop", "Your code: 902-114.", "902114"),
+            Triple("Mã xác thực", "Nhập 55012 để tiếp tục", "55012"),
+        )) {
+            assertEquals(text, code, otpCode(title, text))
+        }
+    }
+
+    @Test fun ignoresNumbersThatAreNotCodes() {
+        for (text in listOf(
+            "Khuyến mãi 5000 suất", // "mãi" is not "mã"
+            "Hẹn 2030 nhé", // no keyword
+            "Mã giảm giá cho đơn 200000đ", // an amount
+            "Gọi 0912345678 để nhận mã", // a phone number
+            "Your code review has 12 comments",
+            "Ma OTP khong duoc chia se. So du 1,250,000 VND",
+        )) {
+            assertNull(text, otpCode("Tin", text))
+        }
+    }
+
+    @Test fun watchdogAfterARestartWaitsForTheNextSignal() {
+        val minute = 60_000L
+        assertEquals(40 * minute, restartDelay(5 * minute))
+        assertEquals(20 * minute, restartDelay(40 * minute))
+        assertEquals(20 * minute, restartDelay(600 * minute)) // already lost: still give the network time
+    }
 }

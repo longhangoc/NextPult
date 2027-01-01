@@ -8,6 +8,7 @@ and reply to messages from the receiver.
 - End-to-end encrypted: only your two phones hold the key.
 - No shared server: you run your own Firebase project and Cloudflare Worker, both on free tiers.
 - Original app icons, searchable history, light and dark themes.
+- One tap copies a one-time code.
 - Dismissals sync to the receiver, incoming calls ring, and it warns you when the sender goes silent.
 
 Both phones need Android 8 or later and Google Play services. The app is in English and Vietnamese; it follows the phone's language, and on Android 13 or later you can pick one in

@@ -7,7 +7,7 @@ Nội dung được mã hoá đầu cuối. Mỗi người dùng máy chủ củ
 
 Cả hai máy cần Android 8 trở lên và Google Play Services. App có tiếng Anh và tiếng Việt, theo ngôn ngữ máy;
 từ Android 13 chọn được trong **Cài đặt → Cài đặt ứng dụng → Ngôn ngữ**.
-Có đồng bộ đã đọc, đổ chuông khi có cuộc gọi, tìm trong lịch sử và báo khi máy gửi mất liên lạc.
+Có nút sao chép mã OTP, đồng bộ đã đọc, đổ chuông khi có cuộc gọi, tìm trong lịch sử và báo khi máy gửi mất liên lạc.
 
 ## Cài đặt
 Tải file APK ở [Releases](https://github.com/longhangoc/NextPult/releases/latest) cho cả hai máy.
