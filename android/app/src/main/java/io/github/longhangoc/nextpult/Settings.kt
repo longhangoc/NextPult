@@ -80,7 +80,7 @@ private fun Group(title: String, content: @Composable () -> Unit) {
     }
 }
 
-private fun MainActivity.browse(url: String) {
+fun MainActivity.browse(url: String) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         .onFailure { message = url }
 }
@@ -88,6 +88,9 @@ private fun MainActivity.browse(url: String) {
 @Composable
 fun SettingsMenu(activity: MainActivity, go: (Page) -> Unit) = PageColumn {
     Card(Modifier.fillMaxWidth()) {
+        if (activity.store.role == "recv") {
+            Item(Icons.Filled.Build, stringResource(R.string.guide), stringResource(R.string.guide_detail)) { go(Page.GUIDE) }
+        }
         Item(Icons.Filled.Settings, stringResource(R.string.app_settings), stringResource(R.string.app_settings_detail)) { go(Page.APP) }
         Item(Icons.Filled.Info, stringResource(R.string.about), stringResource(R.string.about_detail)) { go(Page.ABOUT) }
         Item(Icons.Filled.Refresh, stringResource(R.string.update_app), stringResource(R.string.update_detail)) { checkForUpdate(activity) }

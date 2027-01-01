@@ -13,6 +13,8 @@ Có nút sao chép mã OTP, đồng bộ đã đọc, đổ chuông khi có cu�
 Tải file APK ở [Releases](https://github.com/longhangoc/NextPult/releases/latest) cho cả hai máy.
 Bản mới về sau cài ngay trong app: **Cài đặt** → **Cập nhật ứng dụng**.
 
+Máy nhận có trình hướng dẫn từng bước cho phần dưới: **Cài đặt → Hướng dẫn tạo máy chủ**.
+
 ## 1. Tạo dự án Firebase
 1. Vào https://console.firebase.google.com, tạo dự án (không cần Google Analytics).
 2. Thêm app **Android** với tên gói `io.github.longhangoc.nextpult`, tải `google-services.json`.

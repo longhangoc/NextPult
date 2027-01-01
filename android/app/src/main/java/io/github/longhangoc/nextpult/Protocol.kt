@@ -282,3 +282,36 @@ const val LOST_AFTER = 45 * 60_000L // three missed signals from the sender
 
 /** How long the watchdog waits after a restart: what is left, but at least one signal interval and a bit. */
 fun restartDelay(silent: Long) = maxOf(LOST_AFTER - silent, 20 * 60_000L)
+
+enum class SetupFile { SERVICES, ACCOUNT } // google-services.json and the service account key
+
+enum class FileProblem { WRONG_FILE, NO_APP, OTHER_PROJECT }
+
+sealed interface FileCheck {
+    class Ok(val json: String, val projectId: String) : FileCheck
+    class Bad(val problem: FileProblem) : FileCheck
+}
+
+/** Catches a wrong file before it is pasted into Cloudflare, where the mistake shows up much later. */
+fun checkSetupFile(kind: SetupFile, text: String, otherProject: String?): FileCheck = runCatching {
+    val json = JSONObject(text)
+    val project = if (kind == SetupFile.SERVICES) {
+        val clients = json.getJSONArray("client")
+        val found = (0 until clients.length()).any {
+            clients.getJSONObject(it).getJSONObject("client_info").optJSONObject("android_client_info")
+                ?.optString("package_name") == OWN_PACKAGE
+        }
+        if (!found) return@runCatching FileCheck.Bad(FileProblem.NO_APP)
+        json.getJSONObject("project_info").getString("project_id")
+    } else {
+        require(json.getString("type") == "service_account")
+        json.getString("private_key")
+        json.getString("client_email")
+        json.getString("project_id")
+    }
+    if (otherProject != null && otherProject != project) {
+        FileCheck.Bad(FileProblem.OTHER_PROJECT)
+    } else {
+        FileCheck.Ok(json.toString(), project)
+    }
+}.getOrElse { FileCheck.Bad(FileProblem.WRONG_FILE) }

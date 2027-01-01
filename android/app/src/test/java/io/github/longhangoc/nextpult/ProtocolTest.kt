@@ -261,4 +261,31 @@ class ProtocolTest {
         assertEquals(20 * minute, restartDelay(40 * minute))
         assertEquals(20 * minute, restartDelay(600 * minute)) // already lost: still give the network time
     }
+
+    private fun services(pkg: String = OWN_PACKAGE, project: String = "p1") =
+        """{"project_info":{"project_id":"$project"},"client":[{"client_info":{"android_client_info":{"package_name":"$pkg"}}}]}"""
+
+    private fun account(project: String = "p1") = """{
+        "type": "service_account", "project_id": "$project",
+        "client_email": "a@b", "private_key": "-----BEGIN-----\\nabc\\n-----END-----\\n"
+    }"""
+
+    @Test fun acceptsTheTwoSetupFilesOnOneLine() {
+        for ((kind, text) in listOf(SetupFile.SERVICES to services(), SetupFile.ACCOUNT to account())) {
+            val ok = checkSetupFile(kind, text, null) as FileCheck.Ok
+            assertEquals("p1", ok.projectId)
+            assertFalse(ok.json.contains('\n')) // a single line survives any paste field
+        }
+        assertTrue(checkSetupFile(SetupFile.ACCOUNT, account(), "p1") is FileCheck.Ok)
+    }
+
+    @Test fun saysWhatIsWrongWithASetupFile() {
+        fun problem(kind: SetupFile, text: String, project: String? = null) =
+            (checkSetupFile(kind, text, project) as FileCheck.Bad).problem
+        assertEquals(FileProblem.WRONG_FILE, problem(SetupFile.SERVICES, account()))
+        assertEquals(FileProblem.WRONG_FILE, problem(SetupFile.ACCOUNT, services()))
+        assertEquals(FileProblem.WRONG_FILE, problem(SetupFile.ACCOUNT, "not json"))
+        assertEquals(FileProblem.NO_APP, problem(SetupFile.SERVICES, services(pkg = "com.other")))
+        assertEquals(FileProblem.OTHER_PROJECT, problem(SetupFile.ACCOUNT, account("p2"), "p1"))
+    }
 }

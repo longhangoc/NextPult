@@ -71,6 +71,14 @@ class Store(private val context: Context) {
         get() = prefs.getBoolean("dynamic", true)
         set(v) = prefs.edit().putBoolean("dynamic", v).apply()
 
+    var guideStep: Int
+        get() = prefs.getInt("guideStep", 0)
+        set(v) = prefs.edit().putInt("guideStep", v).apply()
+
+    /** The Firebase project each setup file belonged to, as chosen in the guide. */
+    fun guideProject(kind: SetupFile) = string("guide${kind.name}")
+    fun setGuideProject(kind: SetupFile, id: String?) = put("guide${kind.name}", id)
+
     fun changed() = prefs.edit().putLong("history", System.nanoTime()).apply()
     var pairing: Pairing?
         get() = string("pairing")?.let(::parsePairing)

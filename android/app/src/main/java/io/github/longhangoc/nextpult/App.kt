@@ -144,15 +144,15 @@ fun Context.showCall(tag: String, title: String, text: String, app: String, pkg:
     manager.notify(tag, 0, notification)
 }
 
-fun Context.copyCode(code: String) {
-    val clip = ClipData.newPlainText("OTP", code)
-    // Keeps the code out of the clipboard preview; the constant itself needs API 33.
+fun Context.copySecret(text: String) {
+    val clip = ClipData.newPlainText("NextPult", text)
+    // Keeps it out of the clipboard preview; the constant itself needs API 33.
     clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
     getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
 }
 
 class CopyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        intent.getStringExtra("code")?.let(context::copyCode)
+        intent.getStringExtra("code")?.let(context::copySecret)
     }
 }

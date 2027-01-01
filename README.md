@@ -18,6 +18,8 @@ Both phones need Android 8 or later and Google Play services. The app is in Engl
 Download the APK from [Releases](https://github.com/longhangoc/NextPult/releases/latest) on both phones.
 Later versions can be installed from inside the app: **Settings** → **Update app**.
 
+The receiver has a step-by-step guide for the setup below: **Settings → Server setup guide**.
+
 ## 1. Create a Firebase project
 1. Go to https://console.firebase.google.com and create a project (Google Analytics is not needed).
 2. Add an **Android** app with the package name `io.github.longhangoc.nextpult` and download `google-services.json`.

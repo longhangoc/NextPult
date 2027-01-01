@@ -123,7 +123,7 @@ import kotlin.concurrent.thread
 
 enum class Page(val title: Int, val depth: Int) {
     HOME(R.string.app_name, 0), SETTINGS(R.string.settings, 1), APP(R.string.app_settings, 2),
-    ABOUT(R.string.about, 2), LIBRARIES(R.string.libraries, 2)
+    ABOUT(R.string.about, 2), LIBRARIES(R.string.libraries, 2), GUIDE(R.string.guide, 1)
 }
 
 /** [tick] changes whenever something in [MainActivity.store] may have changed. */
@@ -187,7 +187,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
                 label = "page",
             ) { shown ->
                 when (shown) {
-                    Page.HOME -> Home(activity, tick, entries) { item ->
+                    Page.HOME -> Home(activity, tick, entries, { page = Page.GUIDE }) { item ->
                         replyId = item.getString("id")
                         replyTitle = item.optString("title")
                         draft = ""
@@ -196,6 +196,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
                     Page.APP -> AppSettings(activity, tick)
                     Page.ABOUT -> About(activity)
                     Page.LIBRARIES -> Libraries(activity)
+                    Page.GUIDE -> Guide(activity) { page = Page.HOME }
                 }
             }
         }
@@ -283,6 +284,7 @@ private fun Home(
     activity: MainActivity,
     tick: Int,
     entries: List<Pair<String, JSONObject>>,
+    onGuide: () -> Unit,
     onReply: (JSONObject) -> Unit,
 ) {
     val role = remember(tick) { activity.store.role }
@@ -300,7 +302,7 @@ private fun Home(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (role) {
-            "recv" -> item(key = "receive") { Receive(activity, tick) }
+            "recv" -> item(key = "receive") { Receive(activity, tick, onGuide) }
             "send" -> item(key = "send") { Send(activity, tick) }
             else -> item(key = "welcome") { Welcome(activity) }
         }
@@ -501,7 +503,7 @@ private fun Status(activity: MainActivity, tick: Int) {
 }
 
 @Composable
-private fun Receive(activity: MainActivity, tick: Int) {
+private fun Receive(activity: MainActivity, tick: Int, onGuide: () -> Unit) {
     val store = activity.store
     val url = remember(tick) { store.workerUrl }
     val ready = remember(tick) { url != null && FirebaseApp.getApps(activity).isNotEmpty() }
@@ -509,6 +511,11 @@ private fun Receive(activity: MainActivity, tick: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Hero { Status(activity, tick) }
         if (!ready) {
+            FilledTonalButton(onGuide, Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Info, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.guide_offer))
+            }
             ServerForm(activity, url.orEmpty())
         } else if (!paired) {
             PairingCode(activity, tick, url!!)
@@ -603,7 +610,7 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                 }
                 val code = remember(item) { if (mine) null else otpCode(item.optString("title"), item.optString("text")) }
                 if (code != null) {
-                    FilledTonalButton({ activity.copyCode(code) }, Modifier.align(Alignment.End)) {
+                    FilledTonalButton({ activity.copySecret(code) }, Modifier.align(Alignment.End)) {
                         Text(stringResource(R.string.copy_code, code))
                     }
                 }
