@@ -312,4 +312,21 @@ class ProtocolTest {
         assertEquals("Mai", chats.single().title)
         assertNull(chats.single().replyTo)
     }
+
+    @Test fun rememberedReplyButtonsNeverPointAtAnotherChat() {
+        val cache = ReplyCache<String>(2)
+        cache.put("k1", "Lan", "intentA")
+        assertEquals("intentA", cache.get("k1", "Lan"))
+        assertNull(cache.get("k1", "Nam"))
+        // The app reused the same button for someone else: the old chat must not use it any more.
+        cache.put("k2", "Nam", "intentA")
+        assertNull(cache.get("k1", "Lan"))
+        assertEquals("intentA", cache.get("k2", "Nam"))
+        // Oldest goes first when full; using a chat again keeps it.
+        cache.put("k3", "Mai", "intentB")
+        cache.put("k2", "Nam", "intentA")
+        cache.put("k4", "Hà", "intentC")
+        assertNull(cache.get("k3", "Mai"))
+        assertEquals("intentA", cache.get("k2", "Nam"))
+    }
 }

@@ -342,3 +342,22 @@ fun conversations(newestFirst: List<JSONObject>): List<Conversation> {
         }
     }.map { (key, rows) -> Conversation(key, rows) } // groupBy keeps first-seen order: newest first
 }
+
+/**
+ * Reply buttons of the last [max] chats, so they still work once the notification is gone.
+ * A button that reappears under another title has been reused by the app, so the old chat loses it.
+ */
+class ReplyCache<T>(private val max: Int) {
+    private val entries = LinkedHashMap<Pair<String, String>, T>()
+
+    @Synchronized
+    fun put(id: String, title: String, action: T) {
+        entries.remove(id to title) // re-inserting moves it to the newest end
+        entries.entries.removeAll { it.value == action && it.key.second != title }
+        entries[id to title] = action
+        if (entries.size > max) entries.remove(entries.keys.first())
+    }
+
+    @Synchronized
+    fun get(id: String, title: String): T? = entries[id to title]
+}

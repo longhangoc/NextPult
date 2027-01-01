@@ -3,6 +3,7 @@ package io.github.longhangoc.nextpult
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
@@ -42,9 +43,19 @@ class Listener : NotificationListenerService() {
 
     private val ringing = HashSet<String>()
 
+    // shortcut: in memory only (a PendingIntent cannot be saved), so a restart of the app forgets them.
+    val replies = ReplyCache<Reply>(100)
+
+    private fun remember(sbn: StatusBarNotification) {
+        if (sbn.packageName !in Store(this).allowedApps) return
+        val action = replyAction(sbn.notification) ?: return
+        replies.put(sbn.key, titleOf(sbn.notification), Reply(sbn.packageName, action.actionIntent, action.remoteInputs))
+    }
+
     override fun onListenerConnected() {
         instance = this
         Heartbeat.schedule(this) // also restarts it after a reboot
+        runCatching { activeNotifications?.forEach(::remember) }
     }
 
     override fun onListenerDisconnected() {
@@ -59,6 +70,7 @@ class Listener : NotificationListenerService() {
         val store = Store(this)
         if (store.role != "send") return
         val pairing = store.pairing ?: return
+        remember(sbn)
         val n = sbn.notification
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
@@ -103,6 +115,14 @@ class Listener : NotificationListenerService() {
         enqueue(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
     }
 }
+
+/** What it takes to answer a chat. Equal when it is the same button, which [ReplyCache] relies on. */
+data class Reply(val pkg: String, val intent: PendingIntent, val inputs: Array<RemoteInput>) {
+    override fun equals(other: Any?) = other is Reply && other.intent == intent
+    override fun hashCode() = intent.hashCode()
+}
+
+private fun titleOf(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
 
 private fun replyAction(n: Notification): Notification.Action? = n.actions
     ?.filter { action -> action.remoteInputs?.any { it.allowFreeFormInput } == true }
@@ -187,19 +207,24 @@ private fun deliver(context: Context, store: Store, reply: Msg.Reply): String? {
         NotificationListenerService.requestRebind(ComponentName(context, Listener::class.java))
         repeat(50) { if (Listener.instance == null) Thread.sleep(100) }
     }
-    // Only apps the user chose to forward can be replied to.
     val listener = Listener.instance ?: return context.getString(R.string.no_listener)
-    val sbn = listener.activeNotifications
-        ?.firstOrNull { it.key == reply.id && it.packageName in store.allowedApps }
-        ?: return context.getString(R.string.original_gone)
-    // Some apps reuse one notification for different chats: never answer a different person.
-    if (sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty() != reply.title) return context.getString(R.string.title_changed)
-    val action = replyAction(sbn.notification) ?: return context.getString(R.string.no_reply_action)
-    val inputs = action.remoteInputs.filter { it.allowFreeFormInput }.toTypedArray()
+    val sbn = listener.activeNotifications?.firstOrNull { it.key == reply.id }
+    val button = if (sbn != null) {
+        // Some apps reuse one notification for different chats: never answer a different person.
+        if (titleOf(sbn.notification) != reply.title) return context.getString(R.string.title_changed)
+        replyAction(sbn.notification)?.let { Reply(sbn.packageName, it.actionIntent, it.remoteInputs) }
+            ?: return context.getString(R.string.no_reply_action)
+    } else {
+        // Read or dismissed on this phone: the button seen earlier usually still works.
+        listener.replies.get(reply.id, reply.title) ?: return context.getString(R.string.original_gone)
+    }
+    // Only apps the user chose to forward can be replied to.
+    if (button.pkg !in store.allowedApps) return context.getString(R.string.original_gone)
+    val inputs = button.inputs.filter { it.allowFreeFormInput }.toTypedArray()
     val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
     val fill = Intent()
     RemoteInput.addResultsToIntent(inputs, fill, results)
-    action.actionIntent.send(context, 0, fill)
+    button.intent.send(context, 0, fill)
     return null
 }
 
