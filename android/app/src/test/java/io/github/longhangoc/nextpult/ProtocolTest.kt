@@ -15,7 +15,7 @@ class ProtocolTest {
     private val note = Msg.Note("0|pkg|1", "com.zing.zalo", "Zalo", "Mẹ", "Ăn cơm chưa 🍚", true)
 
     @Test fun everyMessageRoundTrips() {
-        val all = listOf(note, Msg.Icon("a.b", "AAAA"), Msg.Hello("tok:en"), Msg.Reply("id", "Mẹ", "r1", "dạ rồi", 5L), Msg.Result("r1", false))
+        val all = listOf(note, Msg.Icon("a.b", "AAAA"), Msg.Hello("tok:en"), Msg.Reply("id", "Mẹ", "r1", "dạ rồi", 5L), Msg.Result("r1", false, "thông báo gốc không còn"))
         for (m in all) assertEquals(m, open(seal(m, key), key))
         assertNotEquals(seal(note, key), seal(note, key))
     }
@@ -134,14 +134,20 @@ class ProtocolTest {
         list = addEntry(list, entry(note.copy(text = "4"), 5), 3)
         assertEquals(listOf("2", "3", "4"), (0 until list.length()).map { list.getJSONObject(it).getString("text") })
         list = addEntry(list, replyEntry(note.id, "r1", "dạ", 6), 3)
+        list = setStatus(list, "r1", "failed", "hết hạn")
+        assertEquals("hết hạn", list.getJSONObject(2).getString("reason"))
         list = setStatus(list, "r1", "sent")
+        // The result can overtake the server's answer: a final state is never downgraded.
+        list = setStatus(list, "r1", "server")
         assertEquals("sent", list.getJSONObject(2).getString("status"))
     }
 
     @Test fun replyWithoutAnswerStopsSayingSending() {
         val now = 100_000_000L
         assertEquals("đang gửi", replyState("sending", now - 60_000, now))
-        assertEquals("chưa xác nhận", replyState("sending", now - 12 * 60_000, now))
+        assertEquals("chưa rời máy này", replyState("sending", now - 12 * 60_000, now))
+        assertEquals("chờ máy gửi", replyState("server", now - 60_000, now))
+        assertEquals("máy gửi không phản hồi", replyState("server", now - 12 * 60_000, now))
         assertEquals("đã gửi", replyState("sent", 0, now))
         assertEquals("không gửi được", replyState("failed", 0, now))
     }

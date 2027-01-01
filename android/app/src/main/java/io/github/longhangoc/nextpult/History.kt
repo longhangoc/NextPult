@@ -31,7 +31,8 @@ object History {
     fun add(context: Context, item: org.json.JSONObject) = write(context, addEntry(read(context), item, MAX))
 
     @Synchronized
-    fun status(context: Context, rid: String, status: String) = write(context, setStatus(read(context), rid, status))
+    fun status(context: Context, rid: String, status: String, reason: String = "") =
+        write(context, setStatus(read(context), rid, status, reason))
 
     @Synchronized
     fun clear(context: Context) {

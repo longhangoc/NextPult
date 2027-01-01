@@ -119,29 +119,67 @@ fun handleReply(context: Context, reply: Msg.Reply) {
     val seen = recent.map { it.substringBefore(' ') }.toSet()
     if (reply.rid in seen) return
     store.seenReplies = recent + "${reply.rid} $now"
-    val ok = acceptReply(reply, now, seen) && runCatching { deliver(context, store, reply) }.getOrDefault(false)
-    if (ok) store.event("Đã trả lời") else store.error("Không gửi được một câu trả lời")
-    enqueue(context, "result:${reply.rid}", Msg.Result(reply.rid, ok))
+    val problem = if (!acceptReply(reply, now, seen)) {
+        "câu trả lời đã quá cũ"
+    } else {
+        runCatching { deliver(context, store, reply) }.getOrElse { "app gốc từ chối (${it.javaClass.simpleName})" }
+    }
+    if (problem == null) store.event("Đã trả lời") else store.error("Không trả lời được: $problem")
+    sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem.orEmpty()))
 }
 
-private fun deliver(context: Context, store: Store, reply: Msg.Reply): Boolean {
+/** Returns why the reply could not be delivered, or null once it was. */
+private fun deliver(context: Context, store: Store, reply: Msg.Reply): String? {
     // The process may have just been started by FCM, before the system rebound the listener.
     if (Listener.instance == null) {
         NotificationListenerService.requestRebind(ComponentName(context, Listener::class.java))
         repeat(50) { if (Listener.instance == null) Thread.sleep(100) }
     }
     // Only apps the user chose to forward can be replied to.
-    val sbn = Listener.instance?.activeNotifications
-        ?.firstOrNull { it.key == reply.id && it.packageName in store.allowedApps } ?: return false
+    val listener = Listener.instance ?: return "máy gửi chưa đọc được thông báo"
+    val sbn = listener.activeNotifications
+        ?.firstOrNull { it.key == reply.id && it.packageName in store.allowedApps }
+        ?: return "thông báo gốc không còn trên máy gửi"
     // Some apps reuse one notification for different chats: never answer a different person.
-    if (sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty() != reply.title) return false
-    val action = replyAction(sbn.notification) ?: return false
+    if (sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty() != reply.title) return "thông báo gốc đã đổi tiêu đề"
+    val action = replyAction(sbn.notification) ?: return "thông báo gốc không còn nút trả lời"
     val inputs = action.remoteInputs.filter { it.allowFreeFormInput }.toTypedArray()
     val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
     val fill = Intent()
     RemoteInput.addResultsToIntent(inputs, fill, results)
     action.actionIntent.send(context, 0, fill)
-    return true
+    return null
+}
+
+/**
+ * Replies and their results are sent straight away, because some phones hold background jobs back;
+ * the queue is only the fallback. Must not run on the main thread.
+ */
+fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
+    val target = Store(context).target() ?: return
+    val status = runCatching { post(target, seal(msg, target.key), 8_000) }.getOrNull()
+    if (status == 200) {
+        rid?.let { History.status(context, it, "server") }
+    } else {
+        enqueue(context, name, msg, rid = rid) // the queue handles retries, unpairing and errors
+    }
+}
+
+private fun post(pairing: Pairing, payload: String, timeout: Int): Int {
+    val http = URL("${pairing.url}/send").openConnection() as HttpURLConnection
+    try {
+        http.requestMethod = "POST"
+        http.doOutput = true
+        http.connectTimeout = timeout
+        http.readTimeout = timeout
+        http.instanceFollowRedirects = false
+        http.setRequestProperty("content-type", "application/json")
+        val body = JSONObject().put("token", pairing.token).put("payload", payload)
+        http.outputStream.use { it.write(body.toString().toByteArray()) }
+        return http.responseCode
+    } finally {
+        http.disconnect()
+    }
 }
 
 /** A newer message of the same [name] replaces one still waiting, so retries cannot reorder them. */
@@ -184,13 +222,14 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
             return fail(store)
         }
         val status = try {
-            post(pairing, payload)
+            post(pairing, payload, 15_000)
         } catch (e: IOException) {
             store.error("Chưa gửi được, sẽ thử lại")
             return Result.retry()
         }
         return when (outcome(status)) {
             Outcome.DONE -> {
+                inputData.getString("rid")?.let { History.status(applicationContext, it, "server") }
                 inputData.getString("icon")?.let { store.sentIcons += it }
                 store.error(null)
                 if (inputData.getBoolean("note", false)) store.event("Gửi")
@@ -223,22 +262,5 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
     private fun fail(store: Store): Result {
         inputData.getString("rid")?.let { replyFailed(applicationContext, it) }
         return Result.failure()
-    }
-
-    private fun post(pairing: Pairing, payload: String): Int {
-        val http = URL("${pairing.url}/send").openConnection() as HttpURLConnection
-        try {
-            http.requestMethod = "POST"
-            http.doOutput = true
-            http.connectTimeout = 15_000
-            http.readTimeout = 15_000
-            http.instanceFollowRedirects = false
-            http.setRequestProperty("content-type", "application/json")
-            val body = JSONObject().put("token", pairing.token).put("payload", payload)
-            http.outputStream.use { it.write(body.toString().toByteArray()) }
-            return http.responseCode
-        } finally {
-            http.disconnect()
-        }
     }
 }

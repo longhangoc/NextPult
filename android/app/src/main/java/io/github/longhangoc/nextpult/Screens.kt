@@ -298,6 +298,7 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                 Text("$head · $time", style = MaterialTheme.typography.labelMedium)
                 if (!mine) Text(item.optString("title"), style = MaterialTheme.typography.titleMedium)
                 Text(item.optString("text"))
+                item.optString("reason").takeIf { it.isNotEmpty() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!mine && item.optBoolean("canReply") && activity.store.peerToken != null) {
                     TextButton(onReply, Modifier.align(Alignment.End)) { Text("Trả lời") }
                 }

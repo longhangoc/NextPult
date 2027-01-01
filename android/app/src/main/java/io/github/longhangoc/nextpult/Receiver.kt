@@ -41,7 +41,7 @@ class Receiver : FirebaseMessagingService() {
                 store.changed()
             }
             is Msg.Hello -> store.peerToken = msg.token
-            is Msg.Result -> if (msg.ok) History.status(this, msg.rid, "sent") else replyFailed(this, msg.rid)
+            is Msg.Result -> if (msg.ok) History.status(this, msg.rid, "sent") else replyFailed(this, msg.rid, msg.reason)
             is Msg.Reply -> Unit // only the sending phone acts on replies
         }
     }
@@ -60,12 +60,12 @@ fun sendReply(context: Context, id: String, title: String, text: String) {
         replyFailed(context, reply.rid)
         return
     }
-    enqueue(context, "reply:${reply.rid}", reply, rid = reply.rid)
+    sendNow(context, "reply:${reply.rid}", reply, rid = reply.rid)
 }
 
-fun replyFailed(context: Context, rid: String) {
-    History.status(context, rid, "failed")
-    context.show("reply-failed", "Không gửi được câu trả lời", "Thông báo gốc có thể không còn trên máy gửi.")
+fun replyFailed(context: Context, rid: String, reason: String = "") {
+    History.status(context, rid, "failed", reason)
+    context.show("reply-failed", "Không gửi được câu trả lời", reason.ifEmpty { "Kiểm tra mạng và ghép đôi." })
 }
 
 class ReplyReceiver : BroadcastReceiver() {

@@ -14,7 +14,7 @@ sealed interface Msg {
     data class Icon(val pkg: String, val data: String) : Msg
     data class Hello(val token: String) : Msg
     data class Reply(val id: String, val title: String, val rid: String, val text: String, val at: Long) : Msg
-    data class Result(val rid: String, val ok: Boolean) : Msg
+    data class Result(val rid: String, val ok: Boolean, val reason: String = "") : Msg
 }
 
 class Pairing(val url: String, val token: String, val key: ByteArray)
@@ -40,7 +40,7 @@ fun open(payload: String, key: ByteArray): Msg? = runCatching {
         "icon" -> Msg.Icon(j.getString("pkg"), j.getString("data"))
         "hello" -> Msg.Hello(j.getString("token"))
         "reply" -> Msg.Reply(j.getString("id"), j.getString("title"), j.getString("rid"), j.getString("text"), j.getLong("at"))
-        "result" -> Msg.Result(j.getString("rid"), j.getBoolean("ok"))
+        "result" -> Msg.Result(j.getString("rid"), j.getBoolean("ok"), j.optString("reason"))
         else -> null
     }
 }.getOrNull()
@@ -56,7 +56,7 @@ private fun toJson(msg: Msg) = JSONObject().apply {
         is Msg.Icon -> put("type", "icon").put("pkg", msg.pkg).put("data", msg.data)
         is Msg.Hello -> put("type", "hello").put("token", msg.token)
         is Msg.Reply -> put("type", "reply").put("id", msg.id).put("title", msg.title).put("rid", msg.rid).put("text", msg.text).put("at", msg.at)
-        is Msg.Result -> put("type", "result").put("rid", msg.rid).put("ok", msg.ok)
+        is Msg.Result -> put("type", "result").put("rid", msg.rid).put("ok", msg.ok).put("reason", msg.reason)
     }
 }
 
@@ -164,13 +164,23 @@ fun addEntry(list: JSONArray, new: JSONObject, max: Int): JSONArray {
     return if (repeat) list else JSONArray((old + new).takeLast(max))
 }
 
-fun setStatus(list: JSONArray, rid: String, status: String): JSONArray =
-    JSONArray(list.items().onEach { if (it.optString("rid") == rid) it.put("status", status) })
+fun setStatus(list: JSONArray, rid: String, status: String, reason: String = ""): JSONArray =
+    JSONArray(
+        list.items().onEach {
+            // "server" is only a step on the way: it never replaces a final answer.
+            if (it.optString("rid") == rid && (status != "server" || it.optString("status") == "sending")) {
+                it.put("status", status).put("reason", reason)
+            }
+        },
+    )
 
 /** A reply whose result never came back may or may not have been delivered, so it is not called failed. */
-fun replyState(status: String, at: Long, now: Long) = when {
-    status == "sent" -> "đã gửi"
-    status == "failed" -> "không gửi được"
-    now - at > REPLY_WINDOW + 60_000 -> "chưa xác nhận"
-    else -> "đang gửi"
+fun replyState(status: String, at: Long, now: Long): String {
+    val late = now - at > REPLY_WINDOW + 60_000
+    return when (status) {
+        "sent" -> "đã gửi"
+        "failed" -> "không gửi được"
+        "server" -> if (late) "máy gửi không phản hồi" else "chờ máy gửi"
+        else -> if (late) "chưa rời máy này" else "đang gửi"
+    }
 }
