@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.longhangoc.nextpult"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.13"
+        versionCode = 14
+        versionName = "0.14"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -28,6 +28,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.13.1")
 }
 

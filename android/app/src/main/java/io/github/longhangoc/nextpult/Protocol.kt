@@ -184,3 +184,14 @@ fun replyState(status: String, at: Long, now: Long): String {
         else -> if (late) "chưa rời máy này" else "đang gửi"
     }
 }
+
+/** List keys for history rows given newest first; a repeated key would crash the list. */
+fun rowKeys(newestFirst: List<JSONObject>): List<String> {
+    val seen = HashMap<String, Int>()
+    // Counted from the oldest, so rows keep their key when newer ones are added.
+    return newestFirst.asReversed().map { row ->
+        val base = row.optString("rid").ifEmpty { "${row.optString("id")}@${row.optLong("at")}" }
+        val n = seen.merge(base, 1, Int::plus)!!
+        "$base/$n"
+    }.asReversed()
+}

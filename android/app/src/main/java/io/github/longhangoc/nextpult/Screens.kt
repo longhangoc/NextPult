@@ -1,16 +1,48 @@
 package io.github.longhangoc.nextpult
 
 import android.app.NotificationManager
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color.Companion.Transparent
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.os.Build
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,10 +71,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +82,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
@@ -67,26 +94,19 @@ import org.json.JSONObject
 import java.security.SecureRandom
 import kotlin.concurrent.thread
 
-@Composable
-private fun Theme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val colors = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colors, content = content)
+enum class Page(val title: String, val depth: Int) {
+    HOME("NextPult", 0), SETTINGS("Cài đặt", 1), APP("Cài đặt ứng dụng", 2), ABOUT("Giới thiệu", 2), LIBRARIES("Thư viện đi kèm", 2)
 }
 
 /** [tick] changes whenever something in [MainActivity.store] may have changed. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Screen(activity: MainActivity, tick: Int) = Theme {
-    val role = remember(tick) { activity.store.role }
-    var settings by rememberSaveable { mutableStateOf(false) }
-    val inSettings = settings && role == "recv"
-    BackHandler(inSettings) { settings = false }
+fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
+    var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    fun back() {
+        page = if (page.depth == 2) Page.SETTINGS else Page.HOME
+    }
+    BackHandler(page != Page.HOME) { back() }
 
     // Held here, outside the list, so a new message cannot close the dialog or wipe the draft.
     var replyId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -94,43 +114,55 @@ fun Screen(activity: MainActivity, tick: Int) = Theme {
     var draft by rememberSaveable { mutableStateOf("") }
 
     val historyVersion = remember(tick) { activity.store.prefs.getLong("history", 0) }
-    val entries by produceState(emptyList<JSONObject>(), historyVersion) {
+    val entries by produceState(emptyList<Pair<String, JSONObject>>(), historyVersion) {
         value = withContext(Dispatchers.IO) {
             val list = History.read(activity)
-            (list.length() - 1 downTo 0).map { list.getJSONObject(it) }
+            val rows = (list.length() - 1 downTo 0).map { list.getJSONObject(it) }
+            rowKeys(rows).zip(rows)
         }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (inSettings) "Cài đặt" else "NextPult") },
+                title = {
+                    AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") { Text(it) }
+                },
+                navigationIcon = {
+                    if (page != Page.HOME) {
+                        IconButton({ back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại") }
+                    }
+                },
                 actions = {
-                    if (role == "recv") TextButton({ settings = !settings }) { Text(if (inSettings) "Xong" else "Cài đặt") }
+                    if (page == Page.HOME) {
+                        IconButton({ page = Page.SETTINGS }) { Icon(Icons.Filled.Settings, "Cài đặt") }
+                    }
                 },
             )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (activity.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when (role) {
-                    "recv" -> item { Receive(activity, tick, inSettings) }
-                    "send" -> item { Send(activity, tick) }
-                    else -> item { Welcome(activity) }
-                }
-                if (role == "recv" && !inSettings) {
-                    items(entries) { item ->
-                        Entry(activity, tick, item) {
-                            replyId = item.getString("id")
-                            replyTitle = item.optString("title")
-                            draft = ""
-                        }
+            AnimatedContent(
+                page,
+                transitionSpec = {
+                    // Deeper pages slide in from the right, going back slides the other way.
+                    val way = if (targetState.depth > initialState.depth) 1 else -1
+                    (slideInHorizontally { way * it / 4 } + fadeIn()) togetherWith
+                        (slideOutHorizontally { -way * it / 4 } + fadeOut())
+                },
+                label = "page",
+            ) { shown ->
+                when (shown) {
+                    Page.HOME -> Home(activity, tick, entries) { item ->
+                        replyId = item.getString("id")
+                        replyTitle = item.optString("title")
+                        draft = ""
                     }
+                    Page.SETTINGS -> SettingsMenu(activity) { page = it }
+                    Page.APP -> AppSettings(activity, tick)
+                    Page.ABOUT -> About(activity)
+                    Page.LIBRARIES -> Libraries(activity)
                 }
             }
         }
@@ -139,8 +171,9 @@ fun Screen(activity: MainActivity, tick: Int) = Theme {
     replyId?.let { id ->
         AlertDialog(
             onDismissRequest = { replyId = null },
-            title = { Text("Trả lời $replyTitle") },
-            text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth()) },
+            icon = { Icon(Icons.AutoMirrored.Filled.Send, null) },
+            title = { Text("Trả lời $replyTitle", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) },
             confirmButton = {
                 TextButton({
                     val text = draft
@@ -156,6 +189,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme {
     activity.message?.let {
         AlertDialog(
             onDismissRequest = { activity.message = null },
+            icon = { Icon(Icons.Filled.Info, null) },
             text = { Text(it) },
             confirmButton = { TextButton({ activity.message = null }) { Text("Đóng") } },
         )
@@ -163,6 +197,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme {
     activity.question?.let { (text, action) ->
         AlertDialog(
             onDismissRequest = { activity.question = null },
+            icon = { Icon(Icons.Filled.Warning, null) },
             text = { Text(text) },
             confirmButton = { TextButton({ activity.question = null; action() }) { Text("Đồng ý") } },
             dismissButton = { TextButton({ activity.question = null }) { Text("Huỷ") } },
@@ -171,17 +206,80 @@ fun Screen(activity: MainActivity, tick: Int) = Theme {
 }
 
 @Composable
-private fun Section(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun Home(
+    activity: MainActivity,
+    tick: Int,
+    entries: List<Pair<String, JSONObject>>,
+    onReply: (JSONObject) -> Unit,
+) {
+    val role = remember(tick) { activity.store.role }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        when (role) {
+            "recv" -> item(key = "receive") { Receive(activity, tick) }
+            "send" -> item(key = "send") { Send(activity, tick) }
+            else -> item(key = "welcome") { Welcome(activity) }
+        }
+        if (role == "recv") {
+            if (entries.isEmpty()) {
+                item(key = "empty") { Empty() }
+            }
+            items(entries, key = { it.first }) { (_, item) ->
+                Box(Modifier.animateItem()) { Entry(activity, tick, item) { onReply(item) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Empty() {
+    Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Filled.Notifications, null, Modifier.size(64.dp), MaterialTheme.colorScheme.outlineVariant)
+        Text("Chưa có thông báo nào", color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+@Composable
+fun Section(content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth().animateContentSize()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
 @Composable
-private fun Welcome(activity: MainActivity) = Section {
-    Text("Máy này dùng để làm gì?", style = MaterialTheme.typography.titleLarge)
-    Button({ activity.store.role = "send"; sendHello(activity) }, Modifier.fillMaxWidth()) { Text("Gửi thông báo đi") }
-    FilledTonalButton({ activity.store.role = "recv" }, Modifier.fillMaxWidth()) { Text("Nhận thông báo") }
+private fun Welcome(activity: MainActivity) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        AppMark(96.dp)
+        Text("Máy này dùng để làm gì?", style = MaterialTheme.typography.headlineSmall)
+        Choice(Icons.AutoMirrored.Filled.Send, "Gửi thông báo đi", "Máy có các app nhắn tin, đọc thông báo và chuyển đi") {
+            activity.store.role = "send"
+            sendHello(activity)
+        }
+        Choice(Icons.Filled.Notifications, "Nhận thông báo", "Máy bạn cầm theo, xem và trả lời") { activity.store.role = "recv" }
+    }
+}
+
+@Composable
+private fun Choice(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
+    Card(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+        ListItem(
+            headlineContent = { Text(title) },
+            supportingContent = { Text(detail) },
+            leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+            colors = ListItemDefaults.colors(containerColor = Transparent),
+        )
+    }
+}
+
+/** The launcher icon: its two layers cannot be loaded as one image by Compose. */
+@Composable
+fun AppMark(size: Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(colorResource(R.color.ic_background))) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize().scale(1.4f))
+    }
 }
 
 @Composable
@@ -192,9 +290,28 @@ private fun Status(activity: MainActivity, tick: Int) {
     val blocked = remember(tick) {
         !activity.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     }
-    val version = remember { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }
-    Text("Phiên bản $version", style = MaterialTheme.typography.labelMedium)
-    Text(event ?: if (store.role == "send") "Chưa gửi tin nào" else "Chưa nhận tin nào")
+    val healthy = error == null && !blocked
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AnimatedContent(healthy, label = "health") { ok ->
+            Icon(
+                if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                if (ok) "Bình thường" else "Có lỗi",
+                Modifier.size(40.dp),
+                if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                if (store.role == "send") "Máy gửi" else "Máy nhận",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                event ?: if (store.role == "send") "Chưa gửi tin nào" else "Chưa nhận tin nào",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
     error?.let { Text("Lỗi: $it", color = MaterialTheme.colorScheme.error) }
     if (blocked) {
         Text("Quyền hiện thông báo đang TẮT", color = MaterialTheme.colorScheme.error)
@@ -203,38 +320,23 @@ private fun Status(activity: MainActivity, tick: Int) {
 }
 
 @Composable
-private fun Receive(activity: MainActivity, tick: Int, settings: Boolean) {
+private fun Receive(activity: MainActivity, tick: Int) {
     val store = activity.store
     val url = remember(tick) { store.workerUrl }
     val ready = remember(tick) { url != null && FirebaseApp.getApps(activity).isNotEmpty() }
     val paired = remember(tick) { store.peerToken != null }
-    var changing by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(activity.connected) { changing = false }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Section { Status(activity, tick) }
-        if (!ready || changing) {
+        if (!ready) {
             ServerForm(activity, url.orEmpty())
-            if (ready) TextButton({ changing = false }) { Text("Huỷ") }
-        } else if (settings || !paired) {
+        } else if (!paired) {
             PairingCode(activity, tick, url!!)
-        }
-        if (settings) {
-            Section {
-                Text("Máy chủ: ${url ?: "chưa có"}")
-                OutlinedButton({ changing = true }) { Text("Đổi máy chủ") }
-                OutlinedButton({
-                    activity.question = "Xoá toàn bộ lịch sử thông báo?" to { History.clear(activity) }
-                }) { Text("Xoá lịch sử") }
-                TextButton({ store.role = null }) { Text("Đổi vai trò") }
-            }
-        } else if (!ready) {
-            TextButton({ store.role = null }) { Text("Đổi vai trò") }
         }
     }
 }
 
 @Composable
-private fun ServerForm(activity: MainActivity, current: String) = Section {
+fun ServerForm(activity: MainActivity, current: String) = Section {
     var address by rememberSaveable { mutableStateOf(current) }
     Button({ activity.scan { activity.connect(it) } }, Modifier.fillMaxWidth()) { Text("Quét mã trên trang máy chủ") }
     OutlinedTextField(
@@ -246,7 +348,7 @@ private fun ServerForm(activity: MainActivity, current: String) = Section {
 }
 
 @Composable
-private fun PairingCode(activity: MainActivity, tick: Int, url: String) = Section {
+fun PairingCode(activity: MainActivity, tick: Int, url: String) = Section {
     var failure by remember { mutableStateOf<String?>(null) }
     var token by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(url) {
@@ -284,10 +386,14 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
         History.icon(activity, item.optString("pkg"))?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
     }
     val colors = if (mine) CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors()
-    Card(Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp), colors = colors) {
+    Card(Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp).animateContentSize(), colors = colors) {
         Row(Modifier.padding(12.dp)) {
             if (!mine) {
-                if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(40.dp)) else Spacer(Modifier.size(40.dp))
+                if (icon != null) {
+                    Image(icon.asImageBitmap(), null, Modifier.size(40.dp).clip(CircleShape))
+                } else {
+                    Icon(Icons.Filled.Notifications, null, Modifier.size(40.dp), MaterialTheme.colorScheme.primary)
+                }
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -305,7 +411,11 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                     Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline)
                 }
                 if (!mine && item.optBoolean("canReply") && activity.store.peerToken != null) {
-                    TextButton(onReply, Modifier.align(Alignment.End)) { Text("Trả lời") }
+                    FilledTonalButton(onReply, Modifier.align(Alignment.End)) {
+                        Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Trả lời")
+                    }
                 }
             }
         }
@@ -320,36 +430,43 @@ private fun Send(activity: MainActivity, tick: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Section { Status(activity, tick) }
         if (pairing == null) {
-            Button({ activity.pair() }, Modifier.fillMaxWidth()) { Text("Quét mã trên máy nhận") }
+            ActionButton(Icons.Filled.Search, "Quét mã trên máy nhận") { activity.pair() }
         } else {
             val reads = remember(tick) { activity.canReadNotifications() }
             val unrestricted = remember(tick) { activity.ignoresBatteryLimits() }
             if (!reads) {
                 Section {
                     Text("Thiếu quyền đọc thông báo. Nếu bị chặn: Thông tin ứng dụng → ⋮ → Cho phép cài đặt bị hạn chế.")
-                    Button({ activity.openListenerSettings() }) { Text("Cấp quyền đọc thông báo") }
+                    ActionButton(Icons.Filled.Lock, "Cấp quyền đọc thông báo") { activity.openListenerSettings() }
                 }
             }
             if (!unrestricted) {
                 Section {
                     Text("Để gửi và nhận trả lời khi app đã đóng. Xiaomi, Oppo, Vivo cần bật thêm Tự khởi chạy.")
-                    Button({ activity.openBatteryRequest() }) { Text("Cho phép chạy nền") }
+                    ActionButton(Icons.Filled.Build, "Cho phép chạy nền") { activity.openBatteryRequest() }
                 }
             }
             Section {
                 Text("Đã ghép đôi qua ${pairing.url}")
                 val count = remember(tick) { store.allowedApps.size }
-                Button({ picking = true }, Modifier.fillMaxWidth()) { Text("Chọn ứng dụng được chuyển ($count)") }
-                FilledTonalButton({
+                ActionButton(Icons.AutoMirrored.Filled.List, "Chọn ứng dụng được chuyển ($count)") { picking = true }
+                ActionButton(Icons.AutoMirrored.Filled.Send, "Gửi thử") {
                     sendHello(activity)
                     enqueue(activity, "test", Msg.Note("test", activity.packageName, "NextPult", "Gửi thử", "Hai máy đã kết nối.", false))
-                }, Modifier.fillMaxWidth()) { Text("Gửi thử") }
-                OutlinedButton({ activity.pair() }, Modifier.fillMaxWidth()) { Text("Ghép với máy khác") }
+                }
             }
         }
-        TextButton({ store.role = null }) { Text("Đổi vai trò") }
     }
     if (picking) AppPicker(activity) { picking = false }
+}
+
+@Composable
+private fun ActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Button(onClick, Modifier.fillMaxWidth()) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label)
+    }
 }
 
 @Composable

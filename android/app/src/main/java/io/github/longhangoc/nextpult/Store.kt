@@ -51,6 +51,13 @@ class Store(context: Context) {
         get() = prefs.getStringSet("seen", null).orEmpty()
         set(v) = prefs.edit().putStringSet("seen", v).apply()
 
+    var theme: String // "system", "light" or "dark"
+        get() = string("theme") ?: "system"
+        set(v) = put("theme", v)
+    var dynamicColor: Boolean // colours taken from the wallpaper, Android 12+
+        get() = prefs.getBoolean("dynamic", true)
+        set(v) = prefs.edit().putBoolean("dynamic", v).apply()
+
     fun changed() = prefs.edit().putLong("history", System.nanoTime()).apply()
     var pairing: Pairing?
         get() = string("pairing")?.let(::parsePairing)

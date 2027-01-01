@@ -151,4 +151,12 @@ class ProtocolTest {
         assertEquals("đã gửi", replyState("sent", 0, now))
         assertEquals("không gửi được", replyState("failed", 0, now))
     }
+
+    @Test fun historyRowKeysAreUniqueAndKeptWhenNewRowsArrive() {
+        val old = listOf(entry(note, 5), entry(note.copy(text = "b"), 5), replyEntry(note.id, "r1", "dạ", 5))
+        val keys = rowKeys(old)
+        assertEquals(3, keys.toSet().size)
+        // Newest first: a new row goes in front and must not rename the ones already shown.
+        assertEquals(keys, rowKeys(listOf(entry(note.copy(text = "c"), 9)) + old).drop(1))
+    }
 }
