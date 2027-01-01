@@ -8,18 +8,21 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -34,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 private const val CONSOLE = "https://console.firebase.google.com"
@@ -64,13 +68,19 @@ fun Guide(activity: MainActivity, done: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LinearProgressIndicator({ (step + 1f) / TITLES.size }, Modifier.fillMaxWidth())
-        Text(stringResource(R.string.guide_step, step + 1, TITLES.size), style = MaterialTheme.typography.labelMedium)
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TITLES.indices.forEach {
+                val colour = if (it <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
+                Box(Modifier.weight(1f).height(4.dp).background(colour, CircleShape))
+            }
+        }
+        Text(stringResource(R.string.guide_step, step + 1, TITLES.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         AnimatedContent(step, Modifier.weight(1f), { fadeIn() togetherWith fadeOut() }, label = "step") { shown ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(TITLES[shown]), style = MaterialTheme.typography.headlineSmall)
-                Step(activity, shown)
+                Text(stringResource(TITLES[shown]), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                // The last step brings its own card, the server form.
+                if (shown == TITLES.lastIndex) Step(activity, shown) else Section { Step(activity, shown) }
             }
         }
         Row(Modifier.fillMaxWidth()) {

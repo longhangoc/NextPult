@@ -342,4 +342,21 @@ class ProtocolTest {
     @Test fun onlyRepliesThatMayNotHaveArrivedCanBeSentAgain() {
         assertEquals(listOf("failed", "passed"), listOf("sending", "server", "sent", "failed", "passed").filter(::canResend))
     }
+
+    @Test fun avatarsShowTheFirstAndLastInitial() {
+        assertEquals("LA", initials("Lan Anh"))
+        assertEquals("NĐ", initials("Nhóm gia đình"))
+        assertEquals("M", initials("minh.tran"))
+        assertEquals("B", initials("🎉 (Bố) 🎉"))
+        assertEquals("", initials("🎉"))
+        assertEquals("", initials(""))
+    }
+
+    @Test fun messagesSentTogetherShareOneTime() {
+        fun row(at: Long) = entry(Msg.Note("k", "p", "A", "Lan", "x", true), at)
+        assertTrue(endsRun(row(0), null))
+        assertFalse(endsRun(row(0), row(60_000)))
+        assertTrue(endsRun(row(0), row(6 * 60_000)))
+        assertTrue(endsRun(row(0), replyEntry("k", "r", "x", 1_000, "Lan")))
+    }
 }

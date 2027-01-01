@@ -23,7 +23,7 @@
     <string name="channel_sending">Đang gửi</string>
     <string name="channel_status">Trạng thái máy gửi</string>
     <string name="check_network">Kiểm tra mạng và ghép đôi.</string>
-    <string name="choose_apps">Chọn ứng dụng được chuyển (%1$d)</string>
+    <string name="choose_apps">Ứng dụng được chuyển (%1$d)</string>
     <string name="choose_role">Máy này dùng để làm gì?</string>
     <string name="clear_history">Xoá lịch sử thông báo</string>
     <string name="clear_search">Xoá từ khoá</string>
@@ -198,9 +198,10 @@
     <string name="guide_connect_text">Mở địa chỉ Worker của bạn (đuôi workers.dev). Quét mã QR trên trang đó từ một màn hình khác, hoặc gõ địa chỉ vào ô dưới.\n\nKết nối được rồi thì xoá file khoá trong thư mục Tải xuống.</string>
     <string name="server_needed">Bạn cần tự tạo máy chủ thông báo trước</string>
     <string name="cannot_reply">Thông báo này không trả lời được.</string>
-    <string name="call_label">📞 Cuộc gọi</string>
+    <string name="call_label">Cuộc gọi</string>
     <string name="state_unconfirmed">đã chuyển cho app, chưa xác nhận</string>
     <string name="unconfirmed_to">Đã chuyển, chưa xác nhận: %1$s</string>
     <string name="wake_reply">Bật sáng màn hình khi trả lời hộ</string>
     <string name="wake_reply_detail">Vài giây, để app nhắn tin gửi đi được thật</string>
+    <string name="edit_apps">Thay đổi ứng dụng</string>
 </resources>

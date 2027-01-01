@@ -1,8 +1,12 @@
 package io.github.longhangoc.nextpult
 
 import android.app.NotificationManager
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.imePadding
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -10,15 +14,38 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -26,71 +53,27 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color.Companion.Transparent
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.text.format.DateUtils
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -98,18 +81,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color.Companion.Transparent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.security.SecureRandom
 
 enum class Page(val title: Int, val depth: Int) {
     HOME(R.string.app_name, 0), SETTINGS(R.string.settings, 1), APP(R.string.app_settings, 2),
@@ -138,33 +134,22 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
     val chats = remember(rows) { conversations(rows) }
     val chat = chats.firstOrNull { it.key == chatKey }
 
-    // The large title folds away while scrolling; each page starts unfolded.
-    val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
-
     Scaffold(
-        // Without its large title (the chat page) the behaviour would swallow the list's scrolling.
-        modifier = if (page == Page.CHAT) Modifier else Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             val navigation: @Composable () -> Unit = {
                 if (page != Page.HOME) {
                     IconButton({ back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 }
             }
-            // A conversation gets a compact bar: the screen belongs to the messages.
-            if (page == Page.CHAT) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(chat?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(chat?.app.orEmpty(), style = MaterialTheme.typography.labelMedium)
-                        }
-                    },
-                    navigationIcon = navigation,
-                )
-            } else MediumTopAppBar(
-                scrollBehavior = scroll,
+            TopAppBar(
                 title = {
-                    AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") { Text(stringResource(it)) }
+                    if (page == Page.CHAT) {
+                        ChatTitle(activity, tick, chat)
+                    } else {
+                        AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") {
+                            Text(stringResource(it), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 },
                 navigationIcon = navigation,
                 actions = {
@@ -277,8 +262,7 @@ private fun Home(activity: MainActivity, tick: Int, rows: List<JSONObject>, onGu
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
     ) {
         when (role) {
             "recv" -> item(key = "receive") { Receive(activity, tick, onGuide) }
@@ -292,67 +276,47 @@ private fun Home(activity: MainActivity, tick: Int, rows: List<JSONObject>, onGu
             if (shown.isEmpty()) {
                 item(key = "empty") { Empty(stringResource(if (rows.isEmpty()) R.string.no_notifications else R.string.nothing_found)) }
             }
-            items(shown, key = { it.key }) { chat ->
-                ConversationRow(activity, tick, chat, Modifier.animateItem()) { open(chat.key) }
+            itemsIndexed(shown, key = { _, chat -> chat.key }) { i, chat ->
+                ConversationRow(activity, tick, chat, i == 0, i == shown.lastIndex, Modifier.animateItem()) { open(chat.key) }
             }
         }
     }
 }
 
+/** The one kind of card used on every page. */
 @Composable
-fun Section(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth().animateContentSize()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.animateContentSize(), content = content)
     }
 }
 
-/** The status card: a soft gradient so it reads as the header of the page. */
 @Composable
-private fun Hero(content: @Composable ColumnScope.() -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val gradient = Brush.linearGradient(listOf(colors.primaryContainer, colors.tertiaryContainer))
-    CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
-        Column(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(gradient).animateContentSize().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
+fun Section(content: @Composable ColumnScope.() -> Unit) = Panel {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
-/** A ring pulses around the tick while all is well. */
+/** An icon on a soft square, so rows line up and read at a glance. */
 @Composable
-private fun Health(ok: Boolean) {
-    val colour = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    val pulse by rememberInfiniteTransition(label = "pulse")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(1800)), label = "ring")
-    Box(Modifier.size(52.dp), Alignment.Center) {
-        if (ok) {
-            // graphicsLayer: the animation redraws this layer only, nothing is recomposed.
-            Box(
-                Modifier.size(40.dp).graphicsLayer {
-                    scaleX = 1f + pulse * 0.35f
-                    scaleY = scaleX
-                    alpha = 0.35f * (1f - pulse)
-                }.background(colour, CircleShape),
-            )
-        }
-        AnimatedContent(ok, label = "health") { good ->
-            Icon(
-                if (good) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-                stringResource(if (good) R.string.healthy else R.string.has_error),
-                Modifier.size(40.dp),
-                colour,
-            )
-        }
+fun IconTile(icon: ImageVector, colour: Color = MaterialTheme.colorScheme.primaryContainer, tint: Color = MaterialTheme.colorScheme.primary) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(colour), Alignment.Center) {
+        Icon(icon, null, Modifier.size(22.dp), tint)
     }
 }
 
 @Composable
 private fun Welcome(activity: MainActivity) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        AppMark(96.dp)
-        Text(stringResource(R.string.choose_role), style = MaterialTheme.typography.headlineSmall)
+    Column(
+        Modifier.padding(top = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AppMark(88.dp)
+        Text(stringResource(R.string.choose_role), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.about_text), Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
         Choice(Icons.AutoMirrored.Filled.Send, stringResource(R.string.role_send), stringResource(R.string.role_send_detail)) {
             activity.store.role = "send"
             sendHello(activity)
@@ -363,12 +327,14 @@ private fun Welcome(activity: MainActivity) {
 
 @Composable
 private fun Choice(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
-    Card(onClick, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+    Panel {
         ListItem(
-            headlineContent = { Text(title) },
+            headlineContent = { Text(title, fontWeight = FontWeight.SemiBold) },
             supportingContent = { Text(detail) },
-            leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+            leadingContent = { IconTile(icon) },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             colors = ListItemDefaults.colors(containerColor = Transparent),
+            modifier = Modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
         )
     }
 }
@@ -401,30 +367,34 @@ private fun Status(activity: MainActivity, tick: Int) {
     val healthy = error == null && !blocked
     val seen = remember(tick) { store.senderSeen }
     val battery = remember(tick) { store.senderBattery }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Health(healthy)
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(
-                connection,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                event ?: stringResource(if (store.role == "send") R.string.nothing_sent else R.string.nothing_received),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (store.role == "recv" && seen > 0 && battery >= 0) {
+    val colors = MaterialTheme.colorScheme
+    Section {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when {
+                !healthy -> IconTile(Icons.Filled.Warning, colors.errorContainer, colors.onErrorContainer)
+                peer == null && store.peerToken == null -> IconTile(Icons.Filled.Info, colors.surfaceContainerHigh, colors.onSurfaceVariant)
+                else -> IconTile(Icons.Filled.Check)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(connection, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    stringResource(R.string.sender_line, battery, DateUtils.getRelativeTimeSpanString(seen).toString()),
-                    style = MaterialTheme.typography.bodySmall,
+                    event ?: stringResource(if (store.role == "send") R.string.nothing_sent else R.string.nothing_received),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                 )
+                if (store.role == "recv" && seen > 0 && battery >= 0) {
+                    Text(
+                        stringResource(R.string.sender_line, battery, DateUtils.getRelativeTimeSpanString(seen).toString()),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    )
+                }
             }
         }
-    }
-    error?.let { Text(stringResource(R.string.error_line, it), color = MaterialTheme.colorScheme.error) }
-    if (blocked) {
-        Text(stringResource(R.string.notifications_off), color = MaterialTheme.colorScheme.error)
-        OutlinedButton({ activity.openNotificationSettings() }) { Text(stringResource(R.string.open_notification_settings)) }
+        error?.let { Text(stringResource(R.string.error_line, it), style = MaterialTheme.typography.bodyMedium, color = colors.error) }
+        if (blocked) {
+            Text(stringResource(R.string.notifications_off), style = MaterialTheme.typography.bodyMedium, color = colors.error)
+            FilledTonalButton({ activity.openNotificationSettings() }) { Text(stringResource(R.string.open_notification_settings)) }
+        }
     }
 }
 
@@ -435,13 +405,11 @@ private fun Receive(activity: MainActivity, tick: Int, onGuide: () -> Unit) {
     val ready = remember(tick) { url != null && FirebaseApp.getApps(activity).isNotEmpty() }
     val paired = remember(tick) { store.peerToken != null }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Hero { Status(activity, tick) }
+        Status(activity, tick)
         if (!ready) {
-            Text(stringResource(R.string.server_needed), style = MaterialTheme.typography.titleMedium)
-            FilledTonalButton(onGuide, Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.Info, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.guide_offer))
+            Section {
+                Text(stringResource(R.string.server_needed), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                ActionButton(Icons.Filled.Info, stringResource(R.string.guide_offer), main = true, onClick = onGuide)
             }
             ServerForm(activity, url.orEmpty())
         } else if (!paired) {
@@ -453,13 +421,17 @@ private fun Receive(activity: MainActivity, tick: Int, onGuide: () -> Unit) {
 @Composable
 fun ServerForm(activity: MainActivity, current: String) = Section {
     var address by rememberSaveable { mutableStateOf(current) }
-    Button({ activity.scan { activity.connect(it) } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_server)) }
+    ActionButton(ImageVector.vectorResource(R.drawable.ic_qr), stringResource(R.string.scan_server)) { activity.scan { activity.connect(it) } }
     OutlinedTextField(
         address, { address = it },
         label = { Text(stringResource(R.string.worker_address)) }, placeholder = { Text("https://...workers.dev") },
-        singleLine = true, modifier = Modifier.fillMaxWidth(),
+        singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { activity.connect(address) }),
     )
-    FilledTonalButton({ activity.connect(address) }, enabled = !activity.busy) { Text(stringResource(R.string.connect)) }
+    Button({ activity.connect(address) }, Modifier.fillMaxWidth(), enabled = !activity.busy && address.isNotBlank()) {
+        Text(stringResource(R.string.connect))
+    }
 }
 
 @Composable
@@ -481,8 +453,8 @@ fun PairingCode(activity: MainActivity, tick: Int, url: String) = Section {
         }
         if (key != null) {
             val code = remember(current, activity.store.key?.contentHashCode()) { qr(Pairing(url, current, key).toQr()) }
-            Image(code.asImageBitmap(), stringResource(R.string.pairing_qr), Modifier.fillMaxWidth().size(280.dp))
-            Text(stringResource(R.string.scan_this))
+            Image(code.asImageBitmap(), stringResource(R.string.pairing_qr), Modifier.align(Alignment.CenterHorizontally).size(260.dp).clip(MaterialTheme.shapes.medium))
+            Text(stringResource(R.string.scan_this), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -490,7 +462,7 @@ fun PairingCode(activity: MainActivity, tick: Int, url: String) = Section {
 private fun qr(content: String): Bitmap {
     val size = 720
     val bits = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8"))
-    val pixels = IntArray(size * size) { if (bits.get(it % size, it / size)) Color.BLACK else Color.WHITE }
+    val pixels = IntArray(size * size) { if (bits.get(it % size, it / size)) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
     return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.RGB_565)
 }
 
@@ -500,30 +472,26 @@ private fun Send(activity: MainActivity, tick: Int) {
     val pairing = remember(tick) { store.pairing }
     var picking by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Hero { Status(activity, tick) }
+        Status(activity, tick)
         if (pairing == null) {
-            ActionButton(Icons.Filled.Search, stringResource(R.string.scan_receiver)) { activity.pair() }
+            ActionButton(ImageVector.vectorResource(R.drawable.ic_qr), stringResource(R.string.scan_receiver), main = true) { activity.pair() }
         } else {
             val reads = remember(tick) { activity.canReadNotifications() }
             val unrestricted = remember(tick) { activity.ignoresBatteryLimits() }
             if (!reads) {
-                Section {
-                    Text(stringResource(R.string.need_access))
-                    ActionButton(Icons.Filled.Lock, stringResource(R.string.grant_access)) { activity.openListenerSettings() }
-                }
+                Needed(Icons.Filled.Lock, R.string.need_access, R.string.grant_access) { activity.openListenerSettings() }
             }
             if (!unrestricted) {
-                Section {
-                    Text(stringResource(R.string.need_background))
-                    ActionButton(Icons.Filled.Build, stringResource(R.string.allow_background)) { activity.openBatteryRequest() }
-                }
+                Needed(ImageVector.vectorResource(R.drawable.ic_battery), R.string.need_background, R.string.allow_background) { activity.openBatteryRequest() }
+            }
+            Section {
+                val allowed = remember(tick) { store.allowedApps }
+                Text(stringResource(R.string.choose_apps, allowed.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                SelectedApps(activity, allowed) { picking = true }
+                ActionButton(ImageVector.vectorResource(R.drawable.ic_apps), stringResource(R.string.edit_apps)) { picking = true }
             }
             Section {
                 WorkerLink(stringResource(R.string.paired_through), pairing.url)
-                val allowed = remember(tick) { store.allowedApps }
-                val count = allowed.size
-                SelectedApps(activity, allowed) { picking = true }
-                ActionButton(Icons.AutoMirrored.Filled.List, stringResource(R.string.choose_apps, count)) { picking = true }
                 ActionButton(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send_test)) {
                     sendHello(activity)
                     enqueue(activity, "test", Msg.Note("test", activity.packageName, "NextPult", activity.getString(R.string.send_test), activity.getString(R.string.test_text), false))
@@ -532,6 +500,17 @@ private fun Send(activity: MainActivity, tick: Int) {
         }
     }
     if (picking) AppPicker(activity) { picking = false }
+}
+
+/** A permission the app cannot work without. */
+@Composable
+private fun Needed(icon: ImageVector, why: Int, label: Int, onClick: () -> Unit) = Section {
+    Row {
+        IconTile(icon, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        Spacer(Modifier.width(14.dp))
+        Text(stringResource(why), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    }
+    Button(onClick, Modifier.fillMaxWidth()) { Text(stringResource(label)) }
 }
 
 private fun appIcon(activity: MainActivity, pkg: String): ImageBitmap? = runCatching {
@@ -568,8 +547,8 @@ fun WorkerLink(label: String, url: String, modifier: Modifier = Modifier) {
     var shown by rememberSaveable { mutableStateOf(false) }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(label)
-            Text(if (shown) url else "••••••••••••")
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(if (shown) url else "••••••••••••", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton({ shown = !shown }) {
             Icon(painterResource(if (shown) R.drawable.ic_eye else R.drawable.ic_eye_off), stringResource(if (shown) R.string.hide_address else R.string.show_address))
@@ -577,13 +556,15 @@ fun WorkerLink(label: String, url: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** [main] is for the one thing to do next on a page; everything else stays quiet. */
 @Composable
-private fun ActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth()) {
+private fun ActionButton(icon: ImageVector, label: String, main: Boolean = false, onClick: () -> Unit) {
+    val content: @Composable RowScope.() -> Unit = {
         Icon(icon, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(label)
     }
+    if (main) Button(onClick, Modifier.fillMaxWidth(), content = content) else FilledTonalButton(onClick, Modifier.fillMaxWidth(), content = content)
 }
 
 @Composable

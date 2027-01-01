@@ -366,3 +366,14 @@ class ReplyCache<T>(private val max: Int) {
     @Synchronized
     fun get(id: String, title: String): T? = entries[id to title]
 }
+
+/** One or two letters for an avatar; empty when the name has none, such as an emoji. */
+fun initials(name: String): String {
+    val letters = name.split(Regex("\\s+")).mapNotNull { word -> word.firstOrNull(Char::isLetterOrDigit)?.uppercase() }
+    return if (letters.size < 2) letters.joinToString("") else letters.first() + letters.last()
+}
+
+/** Whether [row] is the last of a run by one side, so the time is written once per run. */
+fun endsRun(row: JSONObject, newer: JSONObject?) = newer == null ||
+    newer.optBoolean("mine") != row.optBoolean("mine") ||
+    newer.optLong("at") - row.optLong("at") > 5 * 60_000

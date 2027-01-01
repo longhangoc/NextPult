@@ -8,11 +8,13 @@ import android.os.LocaleList
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -20,13 +22,10 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -48,6 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 private const val SOURCE = "https://github.com/longhangoc/NextPult"
@@ -55,8 +57,8 @@ private const val SOURCE = "https://github.com/longhangoc/NextPult"
 @Composable
 private fun PageColumn(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) { content() }
 }
 
@@ -65,8 +67,8 @@ private fun Item(icon: ImageVector, title: String, detail: String? = null, onCli
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = detail?.let { { Text(it) } },
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+        leadingContent = { IconTile(icon) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
@@ -74,10 +76,23 @@ private fun Item(icon: ImageVector, title: String, detail: String? = null, onCli
 
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, Modifier.padding(start = 12.dp), MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-        Card(Modifier.fillMaxWidth()) { Column { content() } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, Modifier.padding(start = 16.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+        Panel { content() }
     }
+}
+
+/** The whole row is the switch, so it is easy to hit and read aloud as one. */
+@Composable
+private fun Toggle(icon: ImageVector, title: String, detail: String?, on: Boolean, change: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = detail?.let { { Text(it) } },
+        leadingContent = { IconTile(icon) },
+        trailingContent = { Switch(on, null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.toggleable(on, role = Role.Switch, onValueChange = change),
+    )
 }
 
 fun MainActivity.browse(url: String) {
@@ -87,14 +102,14 @@ fun MainActivity.browse(url: String) {
 
 @Composable
 fun SettingsMenu(activity: MainActivity, go: (Page) -> Unit) = PageColumn {
-    Card(Modifier.fillMaxWidth()) {
+    Panel {
         if (activity.store.role == "recv") {
-            Item(Icons.Filled.Build, stringResource(R.string.guide), stringResource(R.string.guide_detail)) { go(Page.GUIDE) }
+            Item(ImageVector.vectorResource(R.drawable.ic_server), stringResource(R.string.guide), stringResource(R.string.guide_detail)) { go(Page.GUIDE) }
         }
         Item(Icons.Filled.Settings, stringResource(R.string.app_settings), stringResource(R.string.app_settings_detail)) { go(Page.APP) }
         Item(Icons.Filled.Info, stringResource(R.string.about), stringResource(R.string.about_detail)) { go(Page.ABOUT) }
-        Item(Icons.Filled.Refresh, stringResource(R.string.update_app), stringResource(R.string.update_detail)) { checkForUpdate(activity) }
-        Item(Icons.Filled.Share, stringResource(R.string.source_code), "longhangoc/NextPult") { activity.browse(SOURCE) }
+        Item(ImageVector.vectorResource(R.drawable.ic_download), stringResource(R.string.update_app), stringResource(R.string.update_detail)) { checkForUpdate(activity) }
+        Item(ImageVector.vectorResource(R.drawable.ic_code), stringResource(R.string.source_code), "longhangoc/NextPult") { activity.browse(SOURCE) }
         Item(Icons.AutoMirrored.Filled.List, stringResource(R.string.libraries), stringResource(R.string.libraries_detail)) { go(Page.LIBRARIES) }
     }
 }
@@ -122,13 +137,7 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
             }
         }
         if (Build.VERSION.SDK_INT >= 31) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.wallpaper_colors)) },
-                    trailingContent = { Switch(wallpaper, { store.dynamicColor = it }) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
-            }
+            Toggle(ImageVector.vectorResource(R.drawable.ic_palette), stringResource(R.string.wallpaper_colors), null, wallpaper) { store.dynamicColor = it }
         }
     }
 
@@ -152,33 +161,28 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
 
     if (role == "recv") {
         Group(stringResource(R.string.connection)) {
-            Item(Icons.Filled.Search, stringResource(R.string.pairing_code), stringResource(if (showCode) R.string.tap_to_hide else R.string.show_qr)) { showCode = !showCode }
+            Item(ImageVector.vectorResource(R.drawable.ic_qr), stringResource(R.string.pairing_code), stringResource(if (showCode) R.string.tap_to_hide else R.string.show_qr)) { showCode = !showCode }
             url?.let { WorkerLink(stringResource(R.string.server), it, Modifier.padding(horizontal = 16.dp)) }
-            Item(Icons.Filled.Refresh, stringResource(R.string.change_server)) { changing = !changing }
+            Item(ImageVector.vectorResource(R.drawable.ic_server), stringResource(R.string.change_server)) { changing = !changing }
         }
         if (showCode && url != null) PairingCode(activity, tick, url)
         if (changing) ServerForm(activity, "") // empty, or the field would reveal the hidden address
     }
     if (role == "send") {
         Group(stringResource(R.string.connection)) {
-            Item(Icons.Filled.Search, stringResource(R.string.pair_other)) { activity.pair() }
+            Item(ImageVector.vectorResource(R.drawable.ic_qr), stringResource(R.string.pair_other)) { activity.pair() }
             val wake = remember(tick) { store.wakeForReply }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.wake_reply)) },
-                supportingContent = { Text(stringResource(R.string.wake_reply_detail)) },
-                trailingContent = { Switch(wake, { store.wakeForReply = it }) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            Toggle(ImageVector.vectorResource(R.drawable.ic_screen), stringResource(R.string.wake_reply), stringResource(R.string.wake_reply_detail), wake) { store.wakeForReply = it }
         }
     }
 
     Group(stringResource(R.string.permissions)) {
         Item(Icons.Filled.Notifications, stringResource(R.string.notifications), stringResource(R.string.notifications_detail)) { activity.openNotificationSettings() }
         if (role == "send") {
-            Item(Icons.Filled.Settings, stringResource(R.string.notification_access)) { activity.openListenerSettings() }
+            Item(Icons.Filled.Lock, stringResource(R.string.notification_access)) { activity.openListenerSettings() }
         }
         val unrestricted = remember(tick) { activity.ignoresBatteryLimits() }
-        Item(Icons.Filled.Build, stringResource(R.string.background), stringResource(if (unrestricted) R.string.allowed else R.string.not_allowed)) {
+        Item(ImageVector.vectorResource(R.drawable.ic_battery), stringResource(R.string.background), stringResource(if (unrestricted) R.string.allowed else R.string.not_allowed)) {
             if (!unrestricted) activity.openBatteryRequest()
         }
     }
@@ -200,16 +204,17 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
 @Composable
 fun About(activity: MainActivity) = PageColumn {
     val version = remember { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        AppMark(96.dp)
-        Text("NextPult", style = MaterialTheme.typography.headlineMedium)
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        AppMark(88.dp)
+        Spacer(Modifier.height(12.dp))
+        Text("NextPult", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.version_n, version.orEmpty()), color = MaterialTheme.colorScheme.outline)
     }
     Section {
         Text(stringResource(R.string.about_text))
     }
     Section {
-        Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.privacy_e2e))
         Text(stringResource(R.string.privacy_history))
     }
@@ -231,7 +236,7 @@ private fun libraries() = listOf(
 
 @Composable
 fun Libraries(activity: MainActivity) = PageColumn {
-    Card(Modifier.fillMaxWidth()) {
+    Panel {
         libraries().forEach { library ->
             Item(Icons.AutoMirrored.Filled.List, library.name, library.licence) { activity.browse(library.url) }
         }

@@ -24,7 +24,7 @@
     <string name="channel_sending">Sending</string>
     <string name="channel_status">Sender status</string>
     <string name="check_network">Check the network and pairing.</string>
-    <string name="choose_apps">Choose apps to forward (%1$d)</string>
+    <string name="choose_apps">Forwarded apps (%1$d)</string>
     <string name="choose_role">What is this phone for?</string>
     <string name="clear_history">Clear notification history</string>
     <string name="clear_search">Clear search</string>
@@ -199,9 +199,10 @@
     <string name="guide_connect_text">Open your Worker address (it ends in workers.dev). Scan the QR code shown there from another screen, or type the address below.\n\nWhen it connects, delete the key file from Downloads.</string>
     <string name="server_needed">Set up your own notification server first</string>
     <string name="cannot_reply">This notification cannot be replied to.</string>
-    <string name="call_label">📞 Call</string>
+    <string name="call_label">Call</string>
     <string name="state_unconfirmed">handed to the app, not confirmed</string>
     <string name="unconfirmed_to">Handed over, not confirmed: %1$s</string>
     <string name="wake_reply">Light the screen when replying</string>
     <string name="wake_reply_detail">For a few seconds, so the messaging app can really send</string>
+    <string name="edit_apps">Change apps</string>
 </resources>
