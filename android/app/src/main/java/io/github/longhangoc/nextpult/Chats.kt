@@ -6,6 +6,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,7 +135,18 @@ fun ConversationRow(activity: MainActivity, tick: Int, chat: Conversation, first
     val colors = MaterialTheme.colorScheme
     val top = if (first) 20.dp else 0.dp
     val bottom = if (last) 20.dp else 0.dp
-    Surface(open, modifier.fillMaxWidth(), shape = RoundedCornerShape(top, top, bottom, bottom), color = colors.surfaceContainerLow) {
+    val shape = RoundedCornerShape(top, top, bottom, bottom)
+    val press = Modifier.combinedClickable(
+        onLongClickLabel = stringResource(R.string.delete_chat),
+        onLongClick = {
+            activity.question = activity.getString(R.string.confirm_delete_chat, chat.title) to {
+                val context = activity.applicationContext
+                thread { History.delete(context, chat.key) }
+            }
+        },
+        onClick = open,
+    )
+    Surface(modifier.fillMaxWidth().clip(shape).then(press), shape, colors.surfaceContainerLow) {
         Column {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(activity, tick, chat, 46.dp)

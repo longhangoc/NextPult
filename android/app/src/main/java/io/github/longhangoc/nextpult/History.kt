@@ -35,6 +35,9 @@ object History {
         write(context, setStatus(read(context), rid, status, reason))
 
     @Synchronized
+    fun delete(context: Context, chat: String) = write(context, withoutChat(read(context), chat))
+
+    @Synchronized
     fun clear(context: Context) {
         file(context).delete()
         Store(context).changed()

@@ -358,6 +358,13 @@ fun conversations(newestFirst: List<JSONObject>): List<Conversation> {
     }.map { (key, rows) -> Conversation(key, rows) } // groupBy keeps first-seen order: newest first
 }
 
+/** [list], oldest first as stored, without the conversation [key]. */
+fun withoutChat(list: JSONArray, key: String): JSONArray {
+    val rows = list.items()
+    val gone = conversations(rows.asReversed()).firstOrNull { it.key == key }?.rows.orEmpty().toSet()
+    return JSONArray(rows.filter { it !in gone })
+}
+
 /**
  * Reply buttons of the last [max] chats, so they still work once the notification is gone.
  * A button that reappears under another title has been reused by the app, so the old chat loses it.

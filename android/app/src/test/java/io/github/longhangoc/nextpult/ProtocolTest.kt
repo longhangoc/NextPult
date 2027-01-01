@@ -381,4 +381,16 @@ class ProtocolTest {
         )
         assertEquals("chat", conversations(rows).single().replyTo!!.getString("id"))
     }
+
+    @Test fun deletingAChatTakesItsRepliesAndNothingElse() {
+        fun row(id: String, pkg: String, title: String, at: Long) = entry(Msg.Note(id, pkg, "A", title, "x$at", true), at)
+        val list = JSONArray(listOf(
+            row("k1", "p.msg", "Lan", 1), replyEntry("k1", "r1", "old style", 2), row("k2", "p.msg", "Nam", 3),
+            row("k3", "p.zalo", "Lan", 4), row("k1", "p.msg", "Lan", 5), replyEntry("k1", "r2", "dạ", 6, "Lan"), replyEntry("k2", "r3", "ừ", 7, "Nam"),
+        ))
+        val key = conversations((list.length() - 1 downTo 0).map { list.getJSONObject(it) }).first { it.pkg == "p.msg" && it.title == "Lan" }.key
+        val left = withoutChat(list, key)
+        assertEquals(listOf(3L, 4L, 7L), (0 until left.length()).map { left.getJSONObject(it).getLong("at") })
+        assertEquals(7, withoutChat(list, "nobody").length())
+    }
 }
