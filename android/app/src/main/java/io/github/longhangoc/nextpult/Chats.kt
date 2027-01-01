@@ -188,7 +188,10 @@ fun Chat(activity: MainActivity, tick: Int, chat: Conversation?) {
     }
     val keys = remember(chat) { rowKeys(chat.rows) }
     val list = rememberLazyListState()
-    LaunchedEffect(keys.firstOrNull()) { list.animateScrollToItem(0) } // follow new messages
+    LaunchedEffect(keys.firstOrNull()) {
+        // Follow new messages, but leave someone reading older ones where they are.
+        if (list.firstVisibleItemIndex <= 2 || chat.rows.first().optBoolean("mine")) list.animateScrollToItem(0)
+    }
     Column(Modifier.fillMaxSize()) {
         // Reversed: item 0 is the newest and sits at the bottom, next to the reply box.
         LazyColumn(

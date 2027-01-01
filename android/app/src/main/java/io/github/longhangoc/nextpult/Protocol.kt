@@ -121,6 +121,15 @@ fun shouldForward(
     last: String?,
 ): Boolean = pkg != OWN_PACKAGE && pkg in allowed && !ongoing && !groupSummary && fingerprint != last
 
+data class ChatText(val title: String, val text: String)
+
+/** For a group Android writes "group: sender" as the title, which would make every member a chat of their own. */
+fun chatText(group: String?, title: String, text: String): ChatText {
+    if (group.isNullOrEmpty()) return ChatText(title, text)
+    val sender = if (title.startsWith("$group: ")) title.removePrefix("$group: ") else ""
+    return ChatText(group, if (sender.isEmpty()) text else "$sender: $text")
+}
+
 enum class Outcome { DONE, RETRY, UNPAIR, DROP }
 
 fun outcome(status: Int) = when {
@@ -171,7 +180,8 @@ fun addEntry(list: JSONArray, new: JSONObject, max: Int): JSONArray {
     val old = list.items()
     val previous = old.lastOrNull { it.getString("id") == new.getString("id") && !it.optBoolean("mine") }
     val repeat = !new.optBoolean("mine") && !new.optBoolean("call") && previous != null &&
-        previous.getString("title") == new.getString("title") && previous.getString("text") == new.getString("text")
+        previous.getString("title") == new.getString("title") && previous.getString("text") == new.getString("text") &&
+        new.getLong("at") - previous.getLong("at") < 60_000 // delivered twice; later it is a new message
     return if (repeat) list else JSONArray((old + new).takeLast(max))
 }
 
@@ -328,7 +338,7 @@ class Conversation(val key: String, val rows: List<JSONObject>) {
     val app: String = latest?.optString("app").orEmpty()
     val pkg: String = latest?.optString("pkg").orEmpty()
     /** The message a new reply answers, or null when none offers it. */
-    val replyTo: JSONObject? = latest?.takeIf { it.optBoolean("canReply") }
+    val replyTo: JSONObject? = rows.firstOrNull { !it.optBoolean("mine") && it.optBoolean("canReply") }
 }
 
 fun conversations(newestFirst: List<JSONObject>): List<Conversation> {

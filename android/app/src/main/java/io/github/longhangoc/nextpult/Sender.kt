@@ -79,9 +79,7 @@ class Listener : NotificationListenerService() {
         val pairing = store.pairing ?: return
         remember(sbn)
         val n = sbn.notification
-        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        val (title, text) = textOf(n)
         if (title.isEmpty() && text.isEmpty()) return
         val fingerprint = "$title\u0000$text"
         val call = isRinging(n.category, n.fullScreenIntent != null, n.extras.getInt("android.callType", 0))
@@ -135,7 +133,16 @@ data class Reply(val pkg: String, val intent: PendingIntent, val inputs: Array<R
     override fun hashCode() = intent.hashCode()
 }
 
-private fun titleOf(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+private fun textOf(n: Notification): ChatText {
+    fun extra(name: String) = n.extras.getCharSequence(name)?.toString()
+    return chatText(
+        extra("android.conversationTitle"), // Notification.EXTRA_CONVERSATION_TITLE
+        extra(Notification.EXTRA_TITLE).orEmpty(),
+        (extra(Notification.EXTRA_BIG_TEXT) ?: extra(Notification.EXTRA_TEXT)).orEmpty(),
+    )
+}
+
+private fun titleOf(n: Notification) = textOf(n).title
 
 private fun replyAction(n: Notification): Notification.Action? = n.actions
     ?.filter { action -> action.remoteInputs?.any { it.allowFreeFormInput } == true }
@@ -185,17 +192,20 @@ fun handleReply(context: Context, reply: Msg.Reply, lowered: Boolean) {
     context.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nextpult:reply")
         .acquire(30_000)
-    wakeScreen(context, store)
     val started = SystemClock.elapsedRealtime()
     val problem = if (!acceptReply(reply, now, seen)) {
         context.getString(R.string.reply_old)
     } else {
+        wakeScreen(context, store)
         runCatching { deliver(context, store, reply) }.getOrElse { context.getString(R.string.app_refused, it.javaClass.simpleName) }
     }
     if (problem == null) store.event(context.getString(R.string.event_replied)) else store.error(context.getString(R.string.reply_error, problem))
-    val confirmed = problem == null && appReacted(reply.id, started)
-    showReplied(context, reply, problem, confirmed)
-    sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem?.let { "$it ($delay)" } ?: delay, confirmed))
+    // On its own thread, so the next reply does not wait for this one to be confirmed.
+    thread {
+        val confirmed = problem == null && appReacted(reply.id, started)
+        showReplied(context, reply, problem, confirmed)
+        sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem?.let { "$it ($delay)" } ?: delay, confirmed))
+    }
 }
 
 /**
@@ -282,7 +292,8 @@ private fun deliver(context: Context, store: Store, reply: Msg.Reply): String? {
  */
 fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
     val target = Store(context).target() ?: return
-    val status = runCatching { post(target, seal(msg, target.key), 8_000) }.getOrNull()
+    // Replies come from a broadcast, which Android ends after 10 seconds; a repeat is recognised by its id.
+    val status = runCatching { post(target, seal(msg, target.key), if (msg is Msg.Reply) 4_000 else 8_000) }.getOrNull()
     if (status == 200) {
         rid?.let { History.status(context, it, "server") }
         if (msg is Msg.Note) {
@@ -332,7 +343,10 @@ private fun post(pairing: Pairing, payload: String, timeout: Int): Int {
     }
 }
 
-/** A newer message of the same [name] replaces one still waiting, so retries cannot reorder them. */
+/**
+ * Notes of the same [name] wait in line, so none is lost while offline. Anything else is a state,
+ * such as the battery level, where a newer one replaces the one still waiting.
+ */
 fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, rid: String? = null) {
     val target = Store(context).target() ?: return
     val data = workDataOf(
@@ -346,7 +360,8 @@ fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, 
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
         .build()
-    WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+    val policy = if (msg is Msg.Note) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
+    WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request)
 }
 
 class SendWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
@@ -412,6 +427,6 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
 
     private fun fail(store: Store): Result {
         inputData.getString("rid")?.let { replyFailed(applicationContext, it) }
-        return Result.failure()
+        return Result.success() // a failure would also drop the notes waiting in line behind this one
     }
 }

@@ -359,4 +359,26 @@ class ProtocolTest {
         assertTrue(endsRun(row(0), row(6 * 60_000)))
         assertTrue(endsRun(row(0), replyEntry("k", "r", "x", 1_000, "Lan")))
     }
+
+    @Test fun aGroupIsOneChatWhoeverWrites() {
+        // Android itself puts "group: sender" in the title of a group message.
+        assertEquals(ChatText("Family", "Mom: hi"), chatText("Family", "Family: Mom", "hi"))
+        assertEquals(ChatText("Family", "hi"), chatText("Family", "Family", "hi"))
+        assertEquals(ChatText("Lan", "hi"), chatText(null, "Lan", "hi"))
+        assertEquals(ChatText("Lan", "hi"), chatText("", "Lan", "hi"))
+    }
+
+    @Test fun theSameWordsSentLaterAreANewMessage() {
+        val once = addEntry(JSONArray(), entry(note, 1_000), 10)
+        assertEquals(1, addEntry(once, entry(note, 31_000), 10).length()) // delivered twice
+        assertEquals(2, addEntry(once, entry(note, 3_600_000), 10).length())
+    }
+
+    @Test fun aMissedCallDoesNotStopReplies() {
+        val rows = listOf(
+            entry(Msg.Note("call", "p", "A", "Lan", "Missed call", false, true), 2),
+            entry(Msg.Note("chat", "p", "A", "Lan", "hi", true), 1),
+        )
+        assertEquals("chat", conversations(rows).single().replyTo!!.getString("id"))
+    }
 }

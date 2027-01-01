@@ -78,6 +78,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,6 +124,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
     BackHandler(page != Page.HOME) { back() }
 
     var chatKey by rememberSaveable { mutableStateOf("") }
+    val kept = rememberSaveableStateHolder() // search, scroll position and drafts survive leaving the page
 
     val historyVersion = remember(tick) { activity.store.prefs.getLong("history", 0) }
     val rows by produceState(emptyList<JSONObject>(), historyVersion) {
@@ -174,11 +176,13 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
                 label = "page",
             ) { shown ->
                 when (shown) {
-                    Page.HOME -> Home(activity, tick, rows, { page = Page.GUIDE }) {
-                        chatKey = it
-                        page = Page.CHAT
+                    Page.HOME -> kept.SaveableStateProvider("home") {
+                        Home(activity, tick, rows, { page = Page.GUIDE }) {
+                            chatKey = it
+                            page = Page.CHAT
+                        }
                     }
-                    Page.CHAT -> Chat(activity, tick, chat)
+                    Page.CHAT -> kept.SaveableStateProvider("chat:$chatKey") { Chat(activity, tick, chat) }
                     Page.SETTINGS -> SettingsMenu(activity) { page = it }
                     Page.APP -> AppSettings(activity, tick)
                     Page.ABOUT -> About(activity)
