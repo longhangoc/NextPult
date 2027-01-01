@@ -7,7 +7,7 @@ Chuyển thông báo từ máy Android A (gửi) sang máy Android B (nhận), k
 Có:
 - Một app Kotlin, khi mở lần đầu chọn vai trò "Gửi" hoặc "Nhận"
 - Một Cloudflare Worker chuyển tiếp tới FCM
-- Máy chủ mặc định hoặc máy chủ riêng
+- Người dùng tự dựng máy chủ (Firebase và Worker) rồi nhập vào app; app không cấp sẵn máy chủ nào
 - Ghép đôi bằng QR (một A với một B), mã hoá đầu cuối
 - Chọn app nào được chuyển (mặc định: không app nào)
 
@@ -23,7 +23,7 @@ Không được xảy ra: máy chủ đọc được nội dung; khoá service a
 | Wi-Fi nội bộ hoặc Bluetooth | Không cần máy chủ | Chỉ dùng ở gần, kết nối nền dễ rớt |
 
 ## Luồng dữ liệu
-1. B khởi tạo Firebase, lấy FCM token, sinh khoá AES-256-GCM, hiện QR gồm: địa chỉ Worker, token, khoá.
+1. B nhập cấu hình máy chủ (chưa nhập thì không ghép đôi được), khởi tạo Firebase, lấy FCM token, sinh khoá AES-256-GCM, hiện QR gồm: địa chỉ Worker, token, khoá.
 2. A quét QR và lưu lại.
 3. A đọc thông báo bằng `NotificationListenerService`, lọc, mã hoá (nonce mới mỗi tin), gửi `POST /send {token, payload}`.
 4. Worker ký JWT bằng service account, lấy access token (lưu tạm đến gần hết hạn), gọi FCM HTTP v1 với data message, priority high, TTL 24 giờ.
@@ -42,8 +42,8 @@ Không được xảy ra: máy chủ đọc được nội dung; khoá service a
 
 ## Máy chủ
 - Firebase được khởi tạo lúc chạy trong `Application.onCreate` từ cấu hình đã lưu, không dùng `google-services.json`.
-- Cấu hình gồm: địa chỉ Worker (bắt buộc https), Project ID, App ID, API key, Sender ID. Giá trị mặc định nằm ở một file duy nhất.
-- Chỉ B cần nhập cấu hình máy chủ riêng. A nhận địa chỉ Worker từ QR và hiện địa chỉ đó để người dùng xác nhận.
+- Cấu hình gồm: địa chỉ Worker (bắt buộc https), Project ID, App ID, API key, Sender ID. APK và mã nguồn không chứa cấu hình nào.
+- Chỉ B cần nhập cấu hình máy chủ. A nhận địa chỉ Worker từ QR và hiện địa chỉ đó để người dùng xác nhận.
 - Đổi máy chủ: app khởi động lại và phải ghép đôi lại.
 
 ## Worker
@@ -51,10 +51,10 @@ Không được xảy ra: máy chủ đọc được nội dung; khoá service a
 - Secret: JSON service account.
 - Giới hạn tần suất theo IP và theo token. Không ghi log nội dung hay token. Không có cơ sở dữ liệu.
 - Token hết hiệu lực (FCM `UNREGISTERED`): trả 410, A dừng gửi và yêu cầu ghép đôi lại.
-- Kèm nút "Deploy to Cloudflare" và hướng dẫn tạo dự án Firebase.
+- Kèm nút "Deploy to Cloudflare" và hướng dẫn từng bước có ảnh (tạo dự án Firebase, triển khai Worker, nhập vào app). Đây là phần bắt buộc vì không có nó thì không dùng được app.
 
 ## Rủi ro, thử trước khi làm phần còn lại
-1. Khởi tạo Firebase bằng cấu hình nhập tay: khi app đã bị tắt, B có còn nhận được tin không. Nếu không, phải đổi cách làm máy chủ riêng.
+1. Khởi tạo Firebase bằng cấu hình nhập tay: khi app đã bị tắt, B có còn nhận được tin không. Nếu không, phải đổi cách làm: người dùng tự build APK của mình.
 2. Android 15 trở lên có thể che mã OTP đối với app bên thứ ba.
 3. Xiaomi, Oppo, Vivo có thể tắt dịch vụ nền của A.
 
@@ -69,4 +69,4 @@ Giới hạn chấp nhận ở bản đầu: token của B đổi thì phải gh
 Giao diện, cấu trúc package, thư viện test, định dạng JSON của QR và payload.
 
 ## Chủ dự án cần cung cấp
-Dự án Firebase và tài khoản Cloudflare cho máy chủ mặc định.
+Một dự án Firebase và tài khoản Cloudflare chỉ để thử trên máy thật.
