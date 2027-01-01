@@ -288,8 +288,4 @@ class ProtocolTest {
         assertEquals(FileProblem.NO_APP, problem(SetupFile.SERVICES, services(pkg = "com.other")))
         assertEquals(FileProblem.OTHER_PROJECT, problem(SetupFile.ACCOUNT, account("p2"), "p1"))
     }
-
-    @Test fun builtInServerIsAUsableAddress() {
-        assertEquals(NEXTPULT_SERVER, parseWorkerUrl(NEXTPULT_SERVER))
-    }
 }

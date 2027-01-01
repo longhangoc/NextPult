@@ -100,7 +100,7 @@ fun SettingsMenu(activity: MainActivity, go: (Page) -> Unit) = PageColumn {
 }
 
 @Composable
-fun AppSettings(activity: MainActivity, tick: Int, onGuide: () -> Unit) = PageColumn {
+fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
     val store = activity.store
     val role = remember(tick) { store.role }
     val theme = remember(tick) { store.theme }
@@ -157,7 +157,7 @@ fun AppSettings(activity: MainActivity, tick: Int, onGuide: () -> Unit) = PageCo
             Item(Icons.Filled.Refresh, stringResource(R.string.change_server)) { changing = !changing }
         }
         if (showCode && url != null) PairingCode(activity, tick, url)
-        if (changing) ServerChoice(activity, "", onGuide) // empty, or the field would reveal the hidden address
+        if (changing) ServerForm(activity, "") // empty, or the field would reveal the hidden address
     }
     if (role == "send") {
         Group(stringResource(R.string.connection)) {

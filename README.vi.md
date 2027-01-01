@@ -3,8 +3,7 @@
 [English](README.md) · **Tiếng Việt**
 
 Chuyển thông báo từ máy Android này (máy gửi) sang máy Android khác (máy nhận), kể cả khi ở xa nhau, và trả lời tin nhắn từ máy nhận.
-Nội dung được mã hoá đầu cuối. Dùng máy chủ NextPult chung (không phải cài gì), hoặc tự tạo máy chủ thông báo
-của riêng bạn: một dự án Firebase và một Cloudflare Worker, đều miễn phí.
+Nội dung được mã hoá đầu cuối. Mỗi người dùng máy chủ của riêng mình: một dự án Firebase và một Cloudflare Worker, đều miễn phí.
 
 Cả hai máy cần Android 8 trở lên và Google Play Services. App có tiếng Anh và tiếng Việt, theo ngôn ngữ máy;
 từ Android 13 chọn được trong **Cài đặt → Cài đặt ứng dụng → Ngôn ngữ**.
@@ -14,11 +13,7 @@ Có nút sao chép mã OTP, đồng bộ đã đọc, đổ chuông khi có cu�
 Tải file APK ở [Releases](https://github.com/longhangoc/NextPult/releases/latest) cho cả hai máy.
 Bản mới về sau cài ngay trong app: **Cài đặt** → **Cập nhật ứng dụng**.
 
-## Chọn máy chủ
-Trên máy nhận, chọn một:
-- **Máy chủ NextPult:** không phải cài gì, ghép đôi luôn. Đây là máy chủ chung nên hạn mức miễn phí mỗi ngày cũng dùng chung.
-  Nội dung mã hoá đầu cuối; máy chủ vẫn thấy lúc nào có tin và mã nhận thông báo của máy.
-- **Tự tạo máy chủ thông báo:** làm bước 1 và 2 bên dưới. App có trình hướng dẫn: **Cài đặt → Hướng dẫn tạo máy chủ**.
+Máy nhận có trình hướng dẫn từng bước cho phần dưới: **Cài đặt → Hướng dẫn tạo máy chủ**.
 
 ## 1. Tạo dự án Firebase
 1. Vào https://console.firebase.google.com, tạo dự án (không cần Google Analytics).

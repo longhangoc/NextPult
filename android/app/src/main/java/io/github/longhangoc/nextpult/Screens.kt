@@ -193,7 +193,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
                         draft = ""
                     }
                     Page.SETTINGS -> SettingsMenu(activity) { page = it }
-                    Page.APP -> AppSettings(activity, tick) { page = Page.GUIDE }
+                    Page.APP -> AppSettings(activity, tick)
                     Page.ABOUT -> About(activity)
                     Page.LIBRARIES -> Libraries(activity)
                     Page.GUIDE -> Guide(activity) { page = Page.HOME }
@@ -511,29 +511,15 @@ private fun Receive(activity: MainActivity, tick: Int, onGuide: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Hero { Status(activity, tick) }
         if (!ready) {
-            ServerChoice(activity, url.orEmpty().takeIf { it != NEXTPULT_SERVER }.orEmpty(), onGuide)
-        } else if (!paired) {
-            PairingCode(activity, tick, url!!)
-        }
-    }
-}
-
-/** The two ways to connect: the ready-made server, or a notification server of one's own. */
-@Composable
-fun ServerChoice(activity: MainActivity, current: String, onGuide: () -> Unit) {
-    var own by rememberSaveable { mutableStateOf(current.isNotEmpty()) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Choice(Icons.Filled.CheckCircle, stringResource(R.string.server_nextpult), stringResource(R.string.server_nextpult_detail)) {
-            activity.connect(NEXTPULT_SERVER)
-        }
-        Choice(Icons.Filled.Build, stringResource(R.string.server_own), stringResource(R.string.server_own_detail)) { own = !own }
-        if (own) {
+            Text(stringResource(R.string.server_needed), style = MaterialTheme.typography.titleMedium)
             FilledTonalButton(onGuide, Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Info, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.guide_offer))
             }
-            ServerForm(activity, current)
+            ServerForm(activity, url.orEmpty())
+        } else if (!paired) {
+            PairingCode(activity, tick, url!!)
         }
     }
 }
@@ -724,14 +710,6 @@ private fun SelectedApps(activity: MainActivity, allowed: Set<String>, onClick: 
 @Composable
 fun WorkerLink(label: String, url: String, modifier: Modifier = Modifier) {
     var shown by rememberSaveable { mutableStateOf(false) }
-    // The built-in server's address is public, so there is a name to show and nothing to hide.
-    if (url == NEXTPULT_SERVER) {
-        Column(modifier.fillMaxWidth()) {
-            Text(label)
-            Text(stringResource(R.string.server_nextpult))
-        }
-        return
-    }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label)

@@ -111,9 +111,6 @@ fun parseWorkerUrl(s: String): String? = runCatching {
 
 const val OWN_PACKAGE = "io.github.longhangoc.nextpult"
 
-/** The shared server offered to people who do not want to run their own. */
-const val NEXTPULT_SERVER = "https://nextpult.hnvl.workers.dev"
-
 fun shouldForward(
     pkg: String,
     allowed: Set<String>,

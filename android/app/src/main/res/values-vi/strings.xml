@@ -102,7 +102,7 @@
     <string name="pairing_qr">Mã QR ghép đôi</string>
     <string name="permissions">Quyền</string>
     <string name="privacy">Quyền riêng tư</string>
-    <string name="privacy_e2e">Nội dung được mã hoá đầu cuối bằng khoá chỉ hai máy có. Tin đi qua máy chủ bạn chọn: máy chủ NextPult hoặc máy chủ của riêng bạn (Cloudflare Worker và Firebase).</string>
+    <string name="privacy_e2e">Nội dung được mã hoá đầu cuối bằng khoá chỉ hai máy có. Tin đi qua máy chủ của chính bạn (Cloudflare Worker và Firebase).</string>
     <string name="privacy_history">Lịch sử chỉ nằm trên máy nhận, không được sao lưu.</string>
     <string name="ready_to_install">NextPult %1$s đã sẵn sàng để cài đặt.</string>
     <string name="receiver_changed">Máy nhận đã đổi mã. Hãy ghép đôi lại</string>
@@ -198,8 +198,5 @@
     <string name="guide_other_project">Hai file thuộc hai dự án Firebase khác nhau.</string>
     <string name="guide_connect">Kết nối app</string>
     <string name="guide_connect_text">Mở địa chỉ Worker của bạn (đuôi workers.dev). Quét mã QR trên trang đó từ một màn hình khác, hoặc gõ địa chỉ vào ô dưới.\n\nKết nối được rồi thì xoá file khoá trong thư mục Tải xuống.</string>
-    <string name="server_nextpult">Máy chủ NextPult</string>
-    <string name="server_nextpult_detail">Dùng được ngay, không phải cài gì</string>
-    <string name="server_own">Tự tạo máy chủ thông báo</string>
-    <string name="server_own_detail">Bạn phải tự tạo trước khi dùng. Có hướng dẫn từng bước, khoảng 10 phút.</string>
+    <string name="server_needed">Bạn cần tự tạo máy chủ thông báo trước</string>
 </resources>
