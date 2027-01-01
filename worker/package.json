@@ -1,0 +1,25 @@
+{
+  "name": "nextpult-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "deploy": "wrangler deploy"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SERVICE_ACCOUNT": {
+        "description": "Toàn bộ nội dung file khoá service account (JSON)"
+      },
+      "GOOGLE_SERVICES": {
+        "description": "Toàn bộ nội dung file google-services.json"
+      }
+    }
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
