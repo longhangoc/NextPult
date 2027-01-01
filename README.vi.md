@@ -5,7 +5,9 @@
 Chuyển thông báo từ máy Android này (máy gửi) sang máy Android khác (máy nhận), kể cả khi ở xa nhau, và trả lời tin nhắn từ máy nhận.
 Nội dung được mã hoá đầu cuối. Mỗi người dùng máy chủ của riêng mình: một dự án Firebase và một Cloudflare Worker, đều miễn phí.
 
-Cả hai máy cần Android 8 trở lên và Google Play Services.
+Cả hai máy cần Android 8 trở lên và Google Play Services. App có tiếng Anh và tiếng Việt, theo ngôn ngữ máy;
+từ Android 13 chọn được trong **Cài đặt → Cài đặt ứng dụng → Ngôn ngữ**.
+Có đồng bộ đã đọc, đổ chuông khi có cuộc gọi, tìm trong lịch sử và báo khi máy gửi mất liên lạc.
 
 ## Cài đặt
 Tải file APK ở [Releases](https://github.com/longhangoc/NextPult/releases/latest) cho cả hai máy.
@@ -50,7 +52,8 @@ Các máy này hay tắt app chạy nền. Trong Thông tin ứng dụng, bật 
 rồi khoá app trong màn hình đa nhiệm. ROM nội địa còn phải bật **Dịch vụ cơ bản của Google**.
 
 ## Giới hạn
-- Không chuyển ảnh trong thông báo, không xoá đồng bộ.
+- Không chuyển ảnh trong thông báo.
+- Cuộc gọi đổ chuông trên máy nhận nhưng không nghe được ở đó.
 - Trả lời được khi app gốc có nút trả lời và thông báo còn trên máy gửi.
 - Android 15 trở lên có thể che mã OTP đối với app bên thứ ba.
 - Máy nhận đổi mã thì máy gửi phải quét lại.

@@ -1,8 +1,10 @@
 package io.github.longhangoc.nextpult
 
+import android.app.LocaleManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.LocaleList
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 private const val SOURCE = "https://github.com/longhangoc/NextPult"
@@ -85,11 +88,11 @@ private fun MainActivity.browse(url: String) {
 @Composable
 fun SettingsMenu(activity: MainActivity, go: (Page) -> Unit) = PageColumn {
     Card(Modifier.fillMaxWidth()) {
-        Item(Icons.Filled.Settings, "Cài đặt ứng dụng", "Giao diện, kết nối, quyền, dữ liệu") { go(Page.APP) }
-        Item(Icons.Filled.Info, "Giới thiệu", "NextPult làm gì và bảo vệ dữ liệu ra sao") { go(Page.ABOUT) }
-        Item(Icons.Filled.Refresh, "Cập nhật ứng dụng", "Tải bản mới từ GitHub") { checkForUpdate(activity) }
-        Item(Icons.Filled.Share, "Mã nguồn trên GitHub", "longhangoc/NextPult") { activity.browse(SOURCE) }
-        Item(Icons.AutoMirrored.Filled.List, "Thư viện đi kèm", "Mã nguồn mở và dịch vụ đang dùng") { go(Page.LIBRARIES) }
+        Item(Icons.Filled.Settings, stringResource(R.string.app_settings), stringResource(R.string.app_settings_detail)) { go(Page.APP) }
+        Item(Icons.Filled.Info, stringResource(R.string.about), stringResource(R.string.about_detail)) { go(Page.ABOUT) }
+        Item(Icons.Filled.Refresh, stringResource(R.string.update_app), stringResource(R.string.update_detail)) { checkForUpdate(activity) }
+        Item(Icons.Filled.Share, stringResource(R.string.source_code), "longhangoc/NextPult") { activity.browse(SOURCE) }
+        Item(Icons.AutoMirrored.Filled.List, stringResource(R.string.libraries), stringResource(R.string.libraries_detail)) { go(Page.LIBRARIES) }
     }
 }
 
@@ -104,8 +107,8 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
     var showCode by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(activity.connected) { changing = false }
 
-    Group("Giao diện") {
-        val choices = listOf("system" to "Hệ thống", "light" to "Sáng", "dark" to "Tối")
+    Group(stringResource(R.string.appearance)) {
+        val choices = listOf("system" to stringResource(R.string.theme_system), "light" to stringResource(R.string.theme_light), "dark" to stringResource(R.string.theme_dark))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
             choices.forEachIndexed { i, (value, label) ->
                 SegmentedButton(
@@ -118,7 +121,7 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
         if (Build.VERSION.SDK_INT >= 31) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ListItem(
-                    headlineContent = { Text("Màu theo hình nền") },
+                    headlineContent = { Text(stringResource(R.string.wallpaper_colors)) },
                     trailingContent = { Switch(wallpaper, { store.dynamicColor = it }) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
@@ -126,41 +129,59 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
         }
     }
 
+    if (Build.VERSION.SDK_INT >= 33) {
+        Group(stringResource(R.string.language)) {
+            val locales = activity.getSystemService(LocaleManager::class.java)
+            val current = locales.applicationLocales.toLanguageTags().substringBefore('-')
+            // Each language is written in itself, so it can be found from either one.
+            val choices = listOf("" to stringResource(R.string.theme_system), "en" to "English", "vi" to "Tiếng Việt")
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
+                choices.forEachIndexed { i, (tag, label) ->
+                    SegmentedButton(
+                        selected = current == tag,
+                        onClick = { locales.applicationLocales = LocaleList.forLanguageTags(tag) },
+                        shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                    ) { Text(label) }
+                }
+            }
+        }
+    }
+
     if (role == "recv") {
-        Group("Kết nối") {
-            Item(Icons.Filled.Search, "Mã ghép đôi", if (showCode) "Bấm để ẩn" else "Hiện mã QR cho máy gửi") { showCode = !showCode }
-            url?.let { WorkerLink("Máy chủ", it, Modifier.padding(horizontal = 16.dp)) }
-            Item(Icons.Filled.Refresh, "Đổi máy chủ") { changing = !changing }
+        Group(stringResource(R.string.connection)) {
+            Item(Icons.Filled.Search, stringResource(R.string.pairing_code), stringResource(if (showCode) R.string.tap_to_hide else R.string.show_qr)) { showCode = !showCode }
+            url?.let { WorkerLink(stringResource(R.string.server), it, Modifier.padding(horizontal = 16.dp)) }
+            Item(Icons.Filled.Refresh, stringResource(R.string.change_server)) { changing = !changing }
         }
         if (showCode && url != null) PairingCode(activity, tick, url)
         if (changing) ServerForm(activity, "") // empty, or the field would reveal the hidden address
     }
     if (role == "send") {
-        Group("Kết nối") {
-            Item(Icons.Filled.Search, "Ghép với máy khác") { activity.pair() }
+        Group(stringResource(R.string.connection)) {
+            Item(Icons.Filled.Search, stringResource(R.string.pair_other)) { activity.pair() }
         }
     }
 
-    Group("Quyền") {
-        Item(Icons.Filled.Notifications, "Thông báo", "Âm thanh, màn hình khoá") { activity.openNotificationSettings() }
+    Group(stringResource(R.string.permissions)) {
+        Item(Icons.Filled.Notifications, stringResource(R.string.notifications), stringResource(R.string.notifications_detail)) { activity.openNotificationSettings() }
         if (role == "send") {
-            Item(Icons.Filled.Settings, "Đọc thông báo") { activity.openListenerSettings() }
+            Item(Icons.Filled.Settings, stringResource(R.string.notification_access)) { activity.openListenerSettings() }
         }
         val unrestricted = remember(tick) { activity.ignoresBatteryLimits() }
-        Item(Icons.Filled.Build, "Chạy nền", if (unrestricted) "Đã cho phép" else "Chưa cho phép") {
+        Item(Icons.Filled.Build, stringResource(R.string.background), stringResource(if (unrestricted) R.string.allowed else R.string.not_allowed)) {
             if (!unrestricted) activity.openBatteryRequest()
         }
     }
 
     if (role != null) {
-        Group("Dữ liệu") {
+        Group(stringResource(R.string.data)) {
             if (role == "recv") {
-                Item(Icons.Filled.Delete, "Xoá lịch sử thông báo") {
-                    activity.question = "Xoá toàn bộ lịch sử thông báo?" to { History.clear(activity) }
+                Item(Icons.Filled.Delete, stringResource(R.string.clear_history)) {
+                    activity.question = activity.getString(R.string.confirm_clear) to { History.clear(activity) }
                 }
             }
-            Item(Icons.Filled.Person, "Đổi vai trò", if (role == "send") "Đang là máy gửi" else "Đang là máy nhận") {
-                activity.question = "Đổi vai trò của máy này?" to { store.role = null }
+            Item(Icons.Filled.Person, stringResource(R.string.change_role), stringResource(if (role == "send") R.string.is_sender else R.string.is_receiver)) {
+                activity.question = activity.getString(R.string.confirm_role) to { store.role = null }
             }
         }
     }
@@ -172,35 +193,36 @@ fun About(activity: MainActivity) = PageColumn {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         AppMark(96.dp)
         Text("NextPult", style = MaterialTheme.typography.headlineMedium)
-        Text("Phiên bản $version", color = MaterialTheme.colorScheme.outline)
+        Text(stringResource(R.string.version_n, version.orEmpty()), color = MaterialTheme.colorScheme.outline)
     }
     Section {
-        Text("Chuyển thông báo từ máy Android này sang máy khác, và trả lời tin nhắn từ xa.")
+        Text(stringResource(R.string.about_text))
     }
     Section {
-        Text("Quyền riêng tư", style = MaterialTheme.typography.titleMedium)
-        Text("Nội dung được mã hoá đầu cuối bằng khoá chỉ hai máy có. Tin đi qua máy chủ của chính bạn (Cloudflare Worker và Firebase).")
-        Text("Lịch sử chỉ nằm trên máy nhận, không được sao lưu.")
+        Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.privacy_e2e))
+        Text(stringResource(R.string.privacy_history))
     }
 }
 
 private class Library(val name: String, val licence: String, val url: String)
 
-private val LIBRARIES = listOf(
+@Composable
+private fun libraries() = listOf(
     Library("Jetpack Compose, Material 3, Material Icons", "Apache 2.0", "https://developer.android.com/jetpack/compose"),
     Library("AndroidX Activity", "Apache 2.0", "https://developer.android.com/jetpack/androidx/releases/activity"),
     Library("AndroidX WorkManager", "Apache 2.0", "https://developer.android.com/jetpack/androidx/releases/work"),
-    Library("Kotlin và Coroutines", "Apache 2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
-    Library("Firebase Cloud Messaging", "Apache 2.0, theo điều khoản Firebase", "https://github.com/firebase/firebase-android-sdk"),
-    Library("Google code scanner", "Điều khoản Google Play services", "https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner"),
+    Library(stringResource(R.string.lib_kotlin), "Apache 2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
+    Library("Firebase Cloud Messaging", stringResource(R.string.lib_firebase), "https://github.com/firebase/firebase-android-sdk"),
+    Library("Google code scanner", stringResource(R.string.lib_scanner), "https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner"),
     Library("ZXing core", "Apache 2.0", "https://github.com/zxing/zxing"),
-    Library("qrcode-generator (trên Worker)", "MIT", "https://github.com/kazuhikoarase/qrcode-generator"),
+    Library(stringResource(R.string.lib_qr), "MIT", "https://github.com/kazuhikoarase/qrcode-generator"),
 )
 
 @Composable
 fun Libraries(activity: MainActivity) = PageColumn {
     Card(Modifier.fillMaxWidth()) {
-        LIBRARIES.forEach { library ->
+        libraries().forEach { library ->
             Item(Icons.AutoMirrored.Filled.List, library.name, library.licence) { activity.browse(library.url) }
         }
     }

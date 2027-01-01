@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
         val link = intent.data?.takeIf { it.isHierarchical } ?: return
         val url = link.getQueryParameter("url")?.let(::parseWorkerUrl) ?: return
         if (store.role == "send") return
-        question = "Dùng máy chủ này để NHẬN thông báo?\n\n$url" to {
+        question = getString(R.string.confirm_server, url) to {
             store.role = "recv"
             connect(url)
         }
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
     /** Fetches the server's Firebase values; [pairing] is set when this is the sending phone. */
     fun connect(address: String, pairing: Pairing? = null) {
         val url = parseWorkerUrl(address) ?: run {
-            message = "Địa chỉ phải có dạng https://..."
+            message = getString(R.string.bad_address)
             return
         }
         if (busy) return
@@ -92,13 +92,13 @@ class MainActivity : ComponentActivity() {
                 http.connectTimeout = 15_000
                 http.readTimeout = 15_000
                 if (http.responseCode != 200) {
-                    error(http.errorStream?.bufferedReader()?.readText() ?: "mã ${http.responseCode}")
+                    error(http.errorStream?.bufferedReader()?.readText() ?: getString(R.string.code_n, http.responseCode))
                 }
-                parseConfig(http.inputStream.bufferedReader().readText()) ?: error("máy chủ trả cấu hình thiếu")
+                parseConfig(http.inputStream.bufferedReader().readText()) ?: error(getString(R.string.config_incomplete))
             }
             runOnUiThread {
                 busy = false
-                result.onFailure { message = "Không kết nối được: ${it.message}" }
+                result.onFailure { message = getString(R.string.connect_failed, it.message) }
                 result.onSuccess { useServer(url, it, pairing) }
             }
         }
@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
             Runtime.getRuntime().exit(0)
         }
         runCatching { (application as App).initFirebase(JSONObject(config)) }
-            .onFailure { message = "Cấu hình máy chủ không hợp lệ: ${it.message}" }
+            .onFailure { message = getString(R.string.config_invalid, it.message) }
         if (pairing != null) sendHello(this)
         connected++
         tick++
@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
             val result = runCatching(work)
             runOnUiThread {
                 busy = false
-                result.onFailure { message = "Không cập nhật được: ${it.message}" }
+                result.onFailure { message = getString(R.string.update_failed, it.message) }
             }
         }
     }
@@ -141,15 +141,15 @@ class MainActivity : ComponentActivity() {
     fun scan(onCode: (String) -> Unit) {
         GmsBarcodeScanning.getClient(this).startScan()
             .addOnSuccessListener { code -> code.rawValue?.let(onCode) }
-            .addOnFailureListener { message = "Không mở được máy quét: ${it.message}" }
+            .addOnFailureListener { message = getString(R.string.scanner_failed, it.message) }
     }
 
     fun pair() = scan { code ->
         val pairing = parsePairing(code)
         if (pairing == null) {
-            message = "Đây không phải mã ghép đôi NextPult"
+            message = getString(R.string.not_pairing_code)
         } else {
-            question = "Gửi thông báo của máy này qua máy chủ sau?\n\n${pairing.url}" to { connect(pairing.url, pairing) }
+            question = getString(R.string.confirm_pair, pairing.url) to { connect(pairing.url, pairing) }
         }
     }
 

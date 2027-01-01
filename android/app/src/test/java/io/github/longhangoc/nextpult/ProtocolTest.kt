@@ -144,12 +144,12 @@ class ProtocolTest {
 
     @Test fun replyWithoutAnswerStopsSayingSending() {
         val now = 100_000_000L
-        assertEquals("đang gửi", replyState("sending", now - 60_000, now))
-        assertEquals("chưa rời máy này", replyState("sending", now - 12 * 60_000, now))
-        assertEquals("chờ máy gửi", replyState("server", now - 60_000, now))
-        assertEquals("máy gửi không phản hồi", replyState("server", now - 12 * 60_000, now))
-        assertEquals("đã gửi", replyState("sent", 0, now))
-        assertEquals("không gửi được", replyState("failed", 0, now))
+        assertEquals(ReplyState.SENDING, replyState("sending", now - 60_000, now))
+        assertEquals(ReplyState.NOT_LEFT, replyState("sending", now - 12 * 60_000, now))
+        assertEquals(ReplyState.WAITING, replyState("server", now - 60_000, now))
+        assertEquals(ReplyState.NO_ANSWER, replyState("server", now - 12 * 60_000, now))
+        assertEquals(ReplyState.SENT, replyState("sent", 0, now))
+        assertEquals(ReplyState.FAILED, replyState("failed", 0, now))
     }
 
     @Test fun historyRowKeysAreUniqueAndKeptWhenNewRowsArrive() {

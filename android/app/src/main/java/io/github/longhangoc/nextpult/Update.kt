@@ -51,7 +51,7 @@ object Updater {
         try {
             installer.openSession(id).use { session ->
                 val http = connect(release.apkUrl)
-                if (http.responseCode != 200) error("tải thất bại (mã ${http.responseCode})")
+                if (http.responseCode != 200) error(context.getString(R.string.download_failed_code, http.responseCode))
                 val total = http.contentLengthLong
                 session.openWrite("nextpult.apk", 0, -1).use { out ->
                     http.inputStream.use { input ->
@@ -81,11 +81,11 @@ object Updater {
     }
 }
 
-private fun latestRelease(): Release {
+private fun latestRelease(context: Context): Release {
     val http = connect(LATEST)
     // 404 covers both "no release yet" and a private repository.
-    if (http.responseCode != 200) error("chưa có bản phát hành công khai (mã ${http.responseCode})")
-    return parseRelease(http.inputStream.bufferedReader().readText()) ?: error("bản phát hành không có file APK")
+    if (http.responseCode != 200) error(context.getString(R.string.no_release, http.responseCode))
+    return parseRelease(http.inputStream.bufferedReader().readText()) ?: error(context.getString(R.string.no_apk))
 }
 
 private fun Context.version() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
@@ -94,19 +94,19 @@ private fun Context.version() = packageManager.getPackageInfo(packageName, 0).ve
 fun checkForUpdateQuietly(context: Context) {
     val current = context.version()
     thread {
-        runCatching(::latestRelease).onSuccess { if (isNewer(it.version, current)) Updater.available = it }
+        runCatching { latestRelease(context.applicationContext) }.onSuccess { if (isNewer(it.version, current)) Updater.available = it }
     }
 }
 
 fun checkForUpdate(activity: MainActivity) {
     val current = activity.version()
     activity.runBusy {
-        val release = latestRelease()
+        val release = latestRelease(activity)
         activity.runOnUiThread {
             if (isNewer(release.version, current)) {
                 Updater.available = release
             } else {
-                activity.message = "Bạn đang dùng bản mới nhất ($current)."
+                activity.message = activity.getString(R.string.up_to_date, current)
             }
         }
     }
@@ -122,8 +122,8 @@ class InstallReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
             else -> context.show(
-                "update", "Không cài được bản cập nhật",
-                intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "mã $status",
+                "update", context.getString(R.string.install_failed),
+                intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: context.getString(R.string.code_n, status),
             )
         }
     }

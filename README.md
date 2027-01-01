@@ -7,13 +7,15 @@ and reply to messages from the receiver.
 
 - End-to-end encrypted: only your two phones hold the key.
 - No shared server: you run your own Firebase project and Cloudflare Worker, both on free tiers.
-- Original app icons, notification history, light and dark themes.
+- Original app icons, searchable history, light and dark themes.
+- Dismissals sync to the receiver, incoming calls ring, and it warns you when the sender goes silent.
 
-Both phones need Android 8 or later and Google Play services. The app's interface is currently in Vietnamese.
+Both phones need Android 8 or later and Google Play services. The app is in English and Vietnamese; it follows the phone's language, and on Android 13 or later you can pick one in
+**Settings → App settings → Language**.
 
 ## Install
 Download the APK from [Releases](https://github.com/longhangoc/NextPult/releases/latest) on both phones.
-Later versions can be installed from inside the app: **Cài đặt** (Settings) → **Cập nhật ứng dụng** (Update app).
+Later versions can be installed from inside the app: **Settings** → **Update app**.
 
 ## 1. Create a Firebase project
 1. Go to https://console.firebase.google.com and create a project (Google Analytics is not needed).
@@ -41,9 +43,9 @@ Check: `https://<worker>/config` shows `projectId`, `appId`, `apiKey` and `sende
 Anyone who knows the Worker address can use it, so do not publish it.
 
 ## 3. Pair the two phones
-1. **Receiver:** open the app, choose **Nhận thông báo** (Receive), then scan the code on `https://<worker>/` or type the address.
-2. **Sender:** open the app, choose **Gửi thông báo đi** (Send), and scan the code shown on the receiver.
-3. On the sender: grant notification access, allow background running, choose the apps to forward, and tap **Gửi thử** (Send test).
+1. **Receiver:** open the app, choose **Receive notifications**, then scan the code on `https://<worker>/` or type the address.
+2. **Sender:** open the app, choose **Send notifications**, and scan the code shown on the receiver.
+3. On the sender: grant notification access, allow background running, choose the apps to forward, and tap **Send test**.
 
 <!-- Screenshots needed: role choice, QR code on the receiver, sender screen -->
 
@@ -54,7 +56,8 @@ These phones often kill background apps. In App info, turn on **Autostart**, set
 then lock the app in the recent apps screen. Chinese ROMs also need **Basic Google services** turned on.
 
 ## Limitations
-- Images in notifications are not forwarded, and dismissing is not synced.
+- Images in notifications are not forwarded.
+- Calls ring on the receiver but cannot be answered there.
 - Replying works when the original app offers a reply button and the notification is still on the sender.
 - Android 15 and later may hide one-time codes from third-party apps.
 - If the receiver gets a new pairing code, the sender has to scan it again.

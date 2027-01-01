@@ -184,14 +184,16 @@ fun setStatus(list: JSONArray, rid: String, status: String, reason: String = "")
         },
     )
 
+enum class ReplyState { SENDING, NOT_LEFT, WAITING, NO_ANSWER, SENT, FAILED }
+
 /** A reply whose result never came back may or may not have been delivered, so it is not called failed. */
-fun replyState(status: String, at: Long, now: Long): String {
+fun replyState(status: String, at: Long, now: Long): ReplyState {
     val late = now - at > REPLY_WINDOW + 60_000
     return when (status) {
-        "sent" -> "đã gửi"
-        "failed" -> "không gửi được"
-        "server" -> if (late) "máy gửi không phản hồi" else "chờ máy gửi"
-        else -> if (late) "chưa rời máy này" else "đang gửi"
+        "sent" -> ReplyState.SENT
+        "failed" -> ReplyState.FAILED
+        "server" -> if (late) ReplyState.NO_ANSWER else ReplyState.WAITING
+        else -> if (late) ReplyState.NOT_LEFT else ReplyState.SENDING
     }
 }
 

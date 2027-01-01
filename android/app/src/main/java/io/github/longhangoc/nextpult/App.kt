@@ -23,7 +23,7 @@ class App : Application() {
         // Must happen here: FCM can start the process without any activity.
         val store = Store(this)
         store.firebaseConfig?.let { saved ->
-            runCatching { initFirebase(JSONObject(saved)) }.onFailure { store.error("Cấu hình máy chủ hỏng") }
+            runCatching { initFirebase(JSONObject(saved)) }.onFailure { store.error(getString(R.string.config_broken)) }
         }
     }
 
@@ -52,7 +52,7 @@ fun Context.show(
     replyTo: String? = null, quiet: Boolean = false, chat: Boolean = false, mine: Boolean = false,
 ) {
     val manager = getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(NotificationChannel("mirror", "Thông báo nhận", NotificationManager.IMPORTANCE_HIGH))
+    manager.createNotificationChannel(NotificationChannel("mirror", getString(R.string.channel_mirror), NotificationManager.IMPORTANCE_HIGH))
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     val builder = Notification.Builder(this, "mirror")
         .setSmallIcon(R.drawable.ic_stat)
@@ -73,7 +73,7 @@ fun Context.show(
         } else {
             null
         }
-        val style = previous ?: Notification.MessagingStyle("Bạn")
+        val style = previous ?: Notification.MessagingStyle(getString(R.string.you))
         val sender = if (mine) null else title
         val last = style.messages.lastOrNull()
         @Suppress("DEPRECATION")
@@ -94,8 +94,8 @@ fun Context.show(
             this, 0, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         builder.addAction(
-            Notification.Action.Builder(null, "Trả lời", pending)
-                .addRemoteInput(RemoteInput.Builder(REPLY_KEY).setLabel("Nhập câu trả lời").build())
+            Notification.Action.Builder(null, getString(R.string.reply), pending)
+                .addRemoteInput(RemoteInput.Builder(REPLY_KEY).setLabel(getString(R.string.reply_hint)).build())
                 .build(),
         )
     }
@@ -108,7 +108,7 @@ fun Context.show(
 /** Rings like a call until the sender's notification goes away, at most 45 seconds. */
 fun Context.showCall(tag: String, title: String, text: String, app: String, pkg: String) {
     val manager = getSystemService(NotificationManager::class.java)
-    val channel = NotificationChannel("calls", "Cuộc gọi đến", NotificationManager.IMPORTANCE_HIGH)
+    val channel = NotificationChannel("calls", getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH)
     channel.setSound(
         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build(),

@@ -19,7 +19,7 @@ class Receiver : FirebaseMessagingService() {
         val key = (if (sending) store.pairing?.key else store.key) ?: return
         val msg = message.data["payload"]?.let { open(it, key) }
         if (msg == null) {
-            store.error("Nhận tin không giải mã được. Hãy ghép đôi lại")
+            store.error(getString(R.string.undecryptable))
             return
         }
         if (sending) {
@@ -41,7 +41,7 @@ class Receiver : FirebaseMessagingService() {
                 )
                 History.add(this, entry(msg, System.currentTimeMillis()))
                 store.error(null)
-                store.event("Nhận")
+                store.event(getString(R.string.event_received))
             }
             // shortcut: shows nothing; if FCM ever lowers our priority, repost the status here.
             is Msg.Gone -> {
@@ -82,7 +82,7 @@ fun sendReply(context: Context, id: String, title: String, text: String) {
 
 fun replyFailed(context: Context, rid: String, reason: String = "") {
     History.status(context, rid, "failed", reason)
-    context.show("reply-failed", "Không gửi được câu trả lời", reason.ifEmpty { "Kiểm tra mạng và ghép đôi." })
+    context.show("reply-failed", context.getString(R.string.reply_failed), reason.ifEmpty { context.getString(R.string.check_network) })
 }
 
 class ReplyReceiver : BroadcastReceiver() {

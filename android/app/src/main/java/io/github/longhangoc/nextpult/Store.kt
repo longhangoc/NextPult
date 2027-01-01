@@ -7,7 +7,7 @@ import java.util.Base64
 import java.util.Date
 import java.util.Locale
 
-class Store(context: Context) {
+class Store(private val context: Context) {
     val prefs: SharedPreferences = context.getSharedPreferences("nextpult", Context.MODE_PRIVATE)
 
     private fun string(name: String) = prefs.getString(name, null)
@@ -81,7 +81,7 @@ class Store(context: Context) {
     val lastEvent: String? get() = string("last")
     val lastError: String? get() = string("error")
 
-    fun event(text: String) = put("last", "$text lúc ${now()}")
+    fun event(text: String) = put("last", context.getString(R.string.at_time, text, now()))
     fun error(text: String?) = put("error", text?.let { "$it (${now()})" })
 
     private fun now() = SimpleDateFormat("HH:mm:ss dd/MM", Locale.US).format(Date())

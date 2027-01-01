@@ -1,6 +1,7 @@
 package io.github.longhangoc.nextpult
 
 import android.app.NotificationManager
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Color.Companion.Transparent
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import android.content.Intent
@@ -119,8 +121,9 @@ import org.json.JSONObject
 import java.security.SecureRandom
 import kotlin.concurrent.thread
 
-enum class Page(val title: String, val depth: Int) {
-    HOME("NextPult", 0), SETTINGS("Cài đặt", 1), APP("Cài đặt ứng dụng", 2), ABOUT("Giới thiệu", 2), LIBRARIES("Thư viện đi kèm", 2)
+enum class Page(val title: Int, val depth: Int) {
+    HOME(R.string.app_name, 0), SETTINGS(R.string.settings, 1), APP(R.string.app_settings, 2),
+    ABOUT(R.string.about, 2), LIBRARIES(R.string.libraries, 2)
 }
 
 /** [tick] changes whenever something in [MainActivity.store] may have changed. */
@@ -156,16 +159,16 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
             MediumTopAppBar(
                 scrollBehavior = scroll,
                 title = {
-                    AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") { Text(it) }
+                    AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") { Text(stringResource(it)) }
                 },
                 navigationIcon = {
                     if (page != Page.HOME) {
-                        IconButton({ back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Quay lại") }
+                        IconButton({ back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                     }
                 },
                 actions = {
                     if (page == Page.HOME) {
-                        IconButton({ page = Page.SETTINGS }) { Icon(Icons.Filled.Settings, "Cài đặt") }
+                        IconButton({ page = Page.SETTINGS }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
                     }
                 },
             )
@@ -202,7 +205,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
         AlertDialog(
             onDismissRequest = { replyId = null },
             icon = { Icon(Icons.AutoMirrored.Filled.Send, null) },
-            title = { Text("Trả lời $replyTitle", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            title = { Text(stringResource(R.string.reply_to, replyTitle), maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) },
             confirmButton = {
                 TextButton({
@@ -210,9 +213,9 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
                     val title = replyTitle
                     thread { sendReply(activity.applicationContext, id, title, text) }
                     replyId = null
-                }, enabled = draft.isNotBlank()) { Text("Gửi") }
+                }, enabled = draft.isNotBlank()) { Text(stringResource(R.string.send)) }
             },
-            dismissButton = { TextButton({ replyId = null }) { Text("Huỷ") } },
+            dismissButton = { TextButton({ replyId = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -223,7 +226,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
             onDismissRequest = { activity.message = null },
             icon = { Icon(Icons.Filled.Info, null) },
             text = { Text(it) },
-            confirmButton = { TextButton({ activity.message = null }) { Text("Đóng") } },
+            confirmButton = { TextButton({ activity.message = null }) { Text(stringResource(R.string.close)) } },
         )
     }
     activity.question?.let { (text, action) ->
@@ -231,8 +234,8 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
             onDismissRequest = { activity.question = null },
             icon = { Icon(Icons.Filled.Warning, null) },
             text = { Text(text) },
-            confirmButton = { TextButton({ activity.question = null; action() }) { Text("Đồng ý") } },
-            dismissButton = { TextButton({ activity.question = null }) { Text("Huỷ") } },
+            confirmButton = { TextButton({ activity.question = null; action() }) { Text(stringResource(R.string.ok)) } },
+            dismissButton = { TextButton({ activity.question = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -249,7 +252,7 @@ private fun UpdatePopup(activity: MainActivity) {
     AlertDialog(
         onDismissRequest = { if (!downloading) close() },
         icon = { Icon(Icons.Filled.Refresh, null) },
-        title = { Text(if (downloading) "Đang tải ${release.version}" else "Có phiên bản mới") },
+        title = { Text(if (downloading) stringResource(R.string.downloading_v, release.version) else stringResource(R.string.new_version)) },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (downloading) {
@@ -261,17 +264,17 @@ private fun UpdatePopup(activity: MainActivity) {
                         Text("$progress%", Modifier.align(Alignment.End))
                     }
                 } else {
-                    Text("NextPult ${release.version} đã sẵn sàng để cài đặt.")
-                    failure?.let { Text("Không tải được: $it", color = MaterialTheme.colorScheme.error) }
+                    Text(stringResource(R.string.ready_to_install, release.version))
+                    failure?.let { Text(stringResource(R.string.download_failed, it), color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
             if (!downloading) {
-                TextButton({ Updater.download(activity, release) }) { Text(if (failure == null) "Cập nhật" else "Thử lại") }
+                TextButton({ Updater.download(activity, release) }) { Text(stringResource(if (failure == null) R.string.update else R.string.retry)) }
             }
         },
-        dismissButton = { if (!downloading) TextButton(close) { Text("Để sau") } },
+        dismissButton = { if (!downloading) TextButton(close) { Text(stringResource(R.string.later)) } },
     )
 }
 
@@ -306,11 +309,11 @@ private fun Home(
                 item(key = "search") { Search(query, { query = it }, apps, app) { app = it } }
             }
             if (shown.isEmpty()) {
-                item(key = "empty") { Empty(if (entries.isEmpty()) "Chưa có thông báo nào" else "Không tìm thấy") }
+                item(key = "empty") { Empty(stringResource(if (entries.isEmpty()) R.string.no_notifications else R.string.nothing_found)) }
             }
             var day = ""
             shown.forEach { (rowKey, item) ->
-                val label = dayLabel(item.optLong("at"))
+                val label = dayLabel(activity, item.optLong("at"))
                 if (label != day) {
                     day = label
                     item(key = "day:$rowKey") { DayHeader(label, Modifier.animateItem()) }
@@ -323,9 +326,9 @@ private fun Home(
     }
 }
 
-private fun dayLabel(at: Long) = when {
-    DateUtils.isToday(at) -> "Hôm nay"
-    DateUtils.isToday(at + DateUtils.DAY_IN_MILLIS) -> "Hôm qua"
+private fun dayLabel(context: Context, at: Long) = when {
+    DateUtils.isToday(at) -> context.getString(R.string.today)
+    DateUtils.isToday(at + DateUtils.DAY_IN_MILLIS) -> context.getString(R.string.yesterday)
     else -> SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(at))
 }
 
@@ -343,10 +346,10 @@ private fun Search(query: String, onQuery: (String) -> Unit, apps: List<String>,
     Column {
         TextField(
             query, onQuery, Modifier.fillMaxWidth(),
-            placeholder = { Text("Tìm người, nội dung, ứng dụng") },
+            placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = {
-                if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(Icons.Filled.Clear, "Xoá từ khoá") }
+                if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(Icons.Filled.Clear, stringResource(R.string.clear_search)) }
             },
             singleLine = true,
             shape = CircleShape,
@@ -409,7 +412,7 @@ private fun Health(ok: Boolean) {
         AnimatedContent(ok, label = "health") { good ->
             Icon(
                 if (good) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-                if (good) "Bình thường" else "Có lỗi",
+                stringResource(if (good) R.string.healthy else R.string.has_error),
                 Modifier.size(40.dp),
                 colour,
             )
@@ -421,12 +424,12 @@ private fun Health(ok: Boolean) {
 private fun Welcome(activity: MainActivity) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AppMark(96.dp)
-        Text("Máy này dùng để làm gì?", style = MaterialTheme.typography.headlineSmall)
-        Choice(Icons.AutoMirrored.Filled.Send, "Gửi thông báo đi", "Máy có các app nhắn tin, đọc thông báo và chuyển đi") {
+        Text(stringResource(R.string.choose_role), style = MaterialTheme.typography.headlineSmall)
+        Choice(Icons.AutoMirrored.Filled.Send, stringResource(R.string.role_send), stringResource(R.string.role_send_detail)) {
             activity.store.role = "send"
             sendHello(activity)
         }
-        Choice(Icons.Filled.Notifications, "Nhận thông báo", "Máy bạn cầm theo, xem và trả lời") { activity.store.role = "recv" }
+        Choice(Icons.Filled.Notifications, stringResource(R.string.role_recv), stringResource(R.string.role_recv_detail)) { activity.store.role = "recv" }
     }
 }
 
@@ -461,10 +464,10 @@ private fun Status(activity: MainActivity, tick: Int) {
     val peer = remember(tick) { store.peerName }
     val connection = remember(tick) {
         when {
-            peer != null -> "Đã kết nối với $peer"
-            store.role == "send" && store.pairing != null -> "Đang chờ máy nhận xác nhận"
-            store.peerToken != null -> "Đã kết nối với máy gửi"
-            else -> "Chưa ghép đôi"
+            peer != null -> activity.getString(R.string.connected_to, peer)
+            store.role == "send" && store.pairing != null -> activity.getString(R.string.waiting_receiver)
+            store.peerToken != null -> activity.getString(R.string.connected_sender)
+            else -> activity.getString(R.string.not_paired)
         }
     }
     val healthy = error == null && !blocked
@@ -479,21 +482,21 @@ private fun Status(activity: MainActivity, tick: Int) {
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                event ?: if (store.role == "send") "Chưa gửi tin nào" else "Chưa nhận tin nào",
+                event ?: stringResource(if (store.role == "send") R.string.nothing_sent else R.string.nothing_received),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (store.role == "recv" && seen > 0 && battery >= 0) {
                 Text(
-                    "Máy gửi: pin $battery% · liên lạc ${DateUtils.getRelativeTimeSpanString(seen)}",
+                    stringResource(R.string.sender_line, battery, DateUtils.getRelativeTimeSpanString(seen).toString()),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
     }
-    error?.let { Text("Lỗi: $it", color = MaterialTheme.colorScheme.error) }
+    error?.let { Text(stringResource(R.string.error_line, it), color = MaterialTheme.colorScheme.error) }
     if (blocked) {
-        Text("Quyền hiện thông báo đang TẮT", color = MaterialTheme.colorScheme.error)
-        OutlinedButton({ activity.openNotificationSettings() }) { Text("Mở cài đặt thông báo") }
+        Text(stringResource(R.string.notifications_off), color = MaterialTheme.colorScheme.error)
+        OutlinedButton({ activity.openNotificationSettings() }) { Text(stringResource(R.string.open_notification_settings)) }
     }
 }
 
@@ -516,13 +519,13 @@ private fun Receive(activity: MainActivity, tick: Int) {
 @Composable
 fun ServerForm(activity: MainActivity, current: String) = Section {
     var address by rememberSaveable { mutableStateOf(current) }
-    Button({ activity.scan { activity.connect(it) } }, Modifier.fillMaxWidth()) { Text("Quét mã trên trang máy chủ") }
+    Button({ activity.scan { activity.connect(it) } }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_server)) }
     OutlinedTextField(
         address, { address = it },
-        label = { Text("Địa chỉ Worker") }, placeholder = { Text("https://...workers.dev") },
+        label = { Text(stringResource(R.string.worker_address)) }, placeholder = { Text("https://...workers.dev") },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
-    FilledTonalButton({ activity.connect(address) }, enabled = !activity.busy) { Text("Kết nối") }
+    FilledTonalButton({ activity.connect(address) }, enabled = !activity.busy) { Text(stringResource(R.string.connect)) }
 }
 
 @Composable
@@ -537,15 +540,15 @@ fun PairingCode(activity: MainActivity, tick: Int, url: String) = Section {
     val key = remember(tick) { activity.store.key }
     val current = token
     if (current == null) {
-        Text(failure?.let { "Không lấy được mã: $it" } ?: "Đang lấy mã ghép đôi...")
+        Text(failure?.let { stringResource(R.string.code_failed, it) } ?: stringResource(R.string.getting_code))
     } else {
         LaunchedEffect(key == null) {
             if (activity.store.key == null) activity.store.key = ByteArray(32).also { SecureRandom().nextBytes(it) }
         }
         if (key != null) {
             val code = remember(current, activity.store.key?.contentHashCode()) { qr(Pairing(url, current, key).toQr()) }
-            Image(code.asImageBitmap(), "Mã QR ghép đôi", Modifier.fillMaxWidth().size(280.dp))
-            Text("Trên máy gửi, quét mã này. Không chia sẻ ảnh chụp mã cho người khác.")
+            Image(code.asImageBitmap(), stringResource(R.string.pairing_qr), Modifier.fillMaxWidth().size(280.dp))
+            Text(stringResource(R.string.scan_this))
         }
     }
 }
@@ -579,9 +582,17 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
             Column(Modifier.weight(1f)) {
                 val time = DateUtils.getRelativeTimeSpanString(item.optLong("at")).toString()
                 val head = if (mine) {
-                    "Bạn · " + replyState(item.optString("status"), item.optLong("at"), System.currentTimeMillis())
+                    val state = when (replyState(item.optString("status"), item.optLong("at"), System.currentTimeMillis())) {
+                        ReplyState.SENDING -> R.string.state_sending
+                        ReplyState.NOT_LEFT -> R.string.state_not_left
+                        ReplyState.WAITING -> R.string.state_waiting
+                        ReplyState.NO_ANSWER -> R.string.state_no_answer
+                        ReplyState.SENT -> R.string.state_sent
+                        ReplyState.FAILED -> R.string.state_failed
+                    }
+                    stringResource(R.string.you) + " · " + stringResource(state)
                 } else {
-                    item.optString("app") + if (item.optBoolean("call")) " · 📞 cuộc gọi" else ""
+                    item.optString("app") + if (item.optBoolean("call")) stringResource(R.string.call_tag) else ""
                 }
                 Text("$head · $time", style = MaterialTheme.typography.labelMedium)
                 if (!mine) Text(item.optString("title"), style = MaterialTheme.typography.titleMedium)
@@ -598,14 +609,14 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                     }, Modifier.align(Alignment.End)) {
                         Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Gửi lại")
+                        Text(stringResource(R.string.resend))
                     }
                 }
                 if (!mine && item.optBoolean("canReply") && activity.store.peerToken != null) {
                     FilledTonalButton(onReply, Modifier.align(Alignment.End)) {
                         Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Trả lời")
+                        Text(stringResource(R.string.reply))
                     }
                 }
             }
@@ -621,31 +632,31 @@ private fun Send(activity: MainActivity, tick: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Hero { Status(activity, tick) }
         if (pairing == null) {
-            ActionButton(Icons.Filled.Search, "Quét mã trên máy nhận") { activity.pair() }
+            ActionButton(Icons.Filled.Search, stringResource(R.string.scan_receiver)) { activity.pair() }
         } else {
             val reads = remember(tick) { activity.canReadNotifications() }
             val unrestricted = remember(tick) { activity.ignoresBatteryLimits() }
             if (!reads) {
                 Section {
-                    Text("Thiếu quyền đọc thông báo. Nếu bị chặn: Thông tin ứng dụng → ⋮ → Cho phép cài đặt bị hạn chế.")
-                    ActionButton(Icons.Filled.Lock, "Cấp quyền đọc thông báo") { activity.openListenerSettings() }
+                    Text(stringResource(R.string.need_access))
+                    ActionButton(Icons.Filled.Lock, stringResource(R.string.grant_access)) { activity.openListenerSettings() }
                 }
             }
             if (!unrestricted) {
                 Section {
-                    Text("Để gửi và nhận trả lời khi app đã đóng. Xiaomi, Oppo, Vivo cần bật thêm Tự khởi chạy.")
-                    ActionButton(Icons.Filled.Build, "Cho phép chạy nền") { activity.openBatteryRequest() }
+                    Text(stringResource(R.string.need_background))
+                    ActionButton(Icons.Filled.Build, stringResource(R.string.allow_background)) { activity.openBatteryRequest() }
                 }
             }
             Section {
-                WorkerLink("Đã ghép đôi qua", pairing.url)
+                WorkerLink(stringResource(R.string.paired_through), pairing.url)
                 val allowed = remember(tick) { store.allowedApps }
                 val count = allowed.size
                 SelectedApps(activity, allowed) { picking = true }
-                ActionButton(Icons.AutoMirrored.Filled.List, "Chọn ứng dụng được chuyển ($count)") { picking = true }
-                ActionButton(Icons.AutoMirrored.Filled.Send, "Gửi thử") {
+                ActionButton(Icons.AutoMirrored.Filled.List, stringResource(R.string.choose_apps, count)) { picking = true }
+                ActionButton(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send_test)) {
                     sendHello(activity)
-                    enqueue(activity, "test", Msg.Note("test", activity.packageName, "NextPult", "Gửi thử", "Hai máy đã kết nối.", false))
+                    enqueue(activity, "test", Msg.Note("test", activity.packageName, "NextPult", activity.getString(R.string.send_test), activity.getString(R.string.test_text), false))
                 }
             }
         }
@@ -691,7 +702,7 @@ fun WorkerLink(label: String, url: String, modifier: Modifier = Modifier) {
             Text(if (shown) url else "••••••••••••")
         }
         IconButton({ shown = !shown }) {
-            Icon(painterResource(if (shown) R.drawable.ic_eye else R.drawable.ic_eye_off), if (shown) "Ẩn địa chỉ máy chủ" else "Hiện địa chỉ máy chủ")
+            Icon(painterResource(if (shown) R.drawable.ic_eye else R.drawable.ic_eye_off), stringResource(if (shown) R.string.hide_address else R.string.show_address))
         }
     }
 }
@@ -721,11 +732,11 @@ private fun AppPicker(activity: MainActivity, close: () -> Unit) {
     var chosen by remember { mutableStateOf(activity.store.allowedApps) }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Chuyển thông báo của") },
+        title = { Text(stringResource(R.string.forward_from)) },
         text = {
             val list = apps
             if (list == null) {
-                Text("Đang tải...")
+                Text(stringResource(R.string.loading))
             } else {
                 LazyColumn {
                     items(list) { (pkg, name) ->
@@ -746,7 +757,7 @@ private fun AppPicker(activity: MainActivity, close: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton({ activity.store.allowedApps = chosen; close() }) { Text("Lưu") } },
-        dismissButton = { TextButton(close) { Text("Huỷ") } },
+        confirmButton = { TextButton({ activity.store.allowedApps = chosen; close() }) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )
 }

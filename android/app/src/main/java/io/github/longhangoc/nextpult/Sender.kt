@@ -141,8 +141,7 @@ fun handleReply(context: Context, reply: Msg.Reply, lowered: Boolean) {
     val store = Store(context)
     val now = System.currentTimeMillis()
     // Tells a slow delivery from a slow app, and whether FCM downgraded the message.
-    val delay = "máy gửi nhận sau ${(now - reply.at) / 1000} giây, " +
-        if (lowered) "Google đã hạ ưu tiên" else "ưu tiên giữ nguyên"
+    val delay = context.getString(if (lowered) R.string.delay_lowered else R.string.delay_kept, (now - reply.at) / 1000)
     val recent = store.seenReplies.filter { now - it.substringAfter(' ').toLong() < 20 * 60_000 }.toSet()
     val seen = recent.map { it.substringBefore(' ') }.toSet()
     if (reply.rid in seen) return
@@ -152,11 +151,11 @@ fun handleReply(context: Context, reply: Msg.Reply, lowered: Boolean) {
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nextpult:reply")
         .acquire(30_000)
     val problem = if (!acceptReply(reply, now, seen)) {
-        "câu trả lời đã quá cũ"
+        context.getString(R.string.reply_old)
     } else {
-        runCatching { deliver(context, store, reply) }.getOrElse { "app gốc từ chối (${it.javaClass.simpleName})" }
+        runCatching { deliver(context, store, reply) }.getOrElse { context.getString(R.string.app_refused, it.javaClass.simpleName) }
     }
-    if (problem == null) store.event("Đã trả lời") else store.error("Không trả lời được: $problem")
+    if (problem == null) store.event(context.getString(R.string.event_replied)) else store.error(context.getString(R.string.reply_error, problem))
     showReplied(context, reply, problem)
     sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem?.let { "$it ($delay)" } ?: delay))
 }
@@ -167,8 +166,8 @@ fun handleReply(context: Context, reply: Msg.Reply, lowered: Boolean) {
  */
 private fun showReplied(context: Context, reply: Msg.Reply, problem: String?) {
     val manager = context.getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(NotificationChannel("replied", "Đã trả lời hộ", NotificationManager.IMPORTANCE_LOW))
-    val title = if (problem == null) "Đã trả lời ${reply.title}" else "Không trả lời được ${reply.title}"
+    manager.createNotificationChannel(NotificationChannel("replied", context.getString(R.string.channel_replied), NotificationManager.IMPORTANCE_LOW))
+    val title = context.getString(if (problem == null) R.string.replied_to else R.string.not_replied_to, reply.title)
     manager.notify(
         reply.rid, 0,
         Notification.Builder(context, "replied")
@@ -189,13 +188,13 @@ private fun deliver(context: Context, store: Store, reply: Msg.Reply): String? {
         repeat(50) { if (Listener.instance == null) Thread.sleep(100) }
     }
     // Only apps the user chose to forward can be replied to.
-    val listener = Listener.instance ?: return "máy gửi chưa đọc được thông báo"
+    val listener = Listener.instance ?: return context.getString(R.string.no_listener)
     val sbn = listener.activeNotifications
         ?.firstOrNull { it.key == reply.id && it.packageName in store.allowedApps }
-        ?: return "thông báo gốc không còn trên máy gửi"
+        ?: return context.getString(R.string.original_gone)
     // Some apps reuse one notification for different chats: never answer a different person.
-    if (sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty() != reply.title) return "thông báo gốc đã đổi tiêu đề"
-    val action = replyAction(sbn.notification) ?: return "thông báo gốc không còn nút trả lời"
+    if (sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty() != reply.title) return context.getString(R.string.title_changed)
+    val action = replyAction(sbn.notification) ?: return context.getString(R.string.no_reply_action)
     val inputs = action.remoteInputs.filter { it.allowFreeFormInput }.toTypedArray()
     val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
     val fill = Intent()
@@ -256,10 +255,10 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
     // Android 11 and older run expedited work as a foreground service, which must show something.
     override fun getForegroundInfo(): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("sending", "Đang gửi", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel("sending", applicationContext.getString(R.string.channel_sending), NotificationManager.IMPORTANCE_LOW))
         val notification = Notification.Builder(applicationContext, "sending")
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("NextPult đang gửi")
+            .setContentTitle(applicationContext.getString(R.string.sending_title))
             .build()
         return ForegroundInfo(1, notification)
     }
@@ -271,13 +270,13 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
         // Sealed with an older key: the receiver could not read it.
         if (inputData.getInt("pair", 0) != pairId(pairing)) return fail(store)
         if (System.currentTimeMillis() - inputData.getLong("at", 0) > TimeUnit.HOURS.toMillis(24)) {
-            store.error("Bỏ một tin không gửi được trong 24 giờ")
+            store.error(applicationContext.getString(R.string.dropped_old))
             return fail(store)
         }
         val status = try {
             post(pairing, payload, 15_000)
         } catch (e: IOException) {
-            store.error("Chưa gửi được, sẽ thử lại")
+            store.error(applicationContext.getString(R.string.will_retry))
             return Result.retry()
         }
         return when (outcome(status)) {
@@ -285,11 +284,11 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
                 inputData.getString("rid")?.let { History.status(applicationContext, it, "server") }
                 inputData.getString("icon")?.let { store.sentIcons += it }
                 store.error(null)
-                if (inputData.getBoolean("note", false)) store.event("Gửi")
+                if (inputData.getBoolean("note", false)) store.event(applicationContext.getString(R.string.event_sent))
                 Result.success()
             }
             Outcome.RETRY -> {
-                store.error("Máy chủ báo $status, sẽ thử lại")
+                store.error(applicationContext.getString(R.string.server_retry, status))
                 Result.retry()
             }
             Outcome.UNPAIR -> {
@@ -298,8 +297,8 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
                     if (store.role == "send") {
                         store.pairing = null
                         store.peerName = null
-                        store.error("Máy nhận đã đổi mã. Hãy ghép đôi lại")
-                        applicationContext.show("unpaired", "NextPult đã ngừng gửi", "Mở app và quét lại mã trên máy nhận.")
+                        store.error(applicationContext.getString(R.string.receiver_changed))
+                        applicationContext.show("unpaired", applicationContext.getString(R.string.stopped_title), applicationContext.getString(R.string.stopped_text))
                     } else {
                         store.peerToken = null
                     }
@@ -307,7 +306,7 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
                 fail(store)
             }
             Outcome.DROP -> {
-                store.error("Máy chủ từ chối tin (mã $status)")
+                store.error(applicationContext.getString(R.string.server_refused, status))
                 fail(store)
             }
         }

@@ -58,8 +58,8 @@ class Watchdog : BroadcastReceiver() {
             alarm(context, Watchdog::class.java, LOST_AFTER - silent) // other messages arrived meanwhile
         } else {
             context.show(
-                "lost", "Máy gửi mất liên lạc",
-                "Không có tín hiệu từ ${store.peerName ?: "máy gửi"} quá ${silent / 60_000} phút. Kiểm tra pin và mạng của cả hai máy.",
+                "lost", context.getString(R.string.lost_title),
+                context.getString(R.string.lost_text, store.peerName ?: context.getString(R.string.the_sender), silent / 60_000),
             )
         }
     }
@@ -74,19 +74,19 @@ fun onPing(context: Context, ping: Msg.Ping) {
     store.senderBattery = ping.battery
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.cancel("lost", 0)
-    manager.createNotificationChannel(NotificationChannel("status", "Trạng thái máy gửi", NotificationManager.IMPORTANCE_LOW))
-    val name = store.peerName ?: "Máy gửi"
+    manager.createNotificationChannel(NotificationChannel("status", context.getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW))
+    val name = store.peerName ?: context.getString(R.string.sender)
     manager.notify(
         "status", 0,
         Notification.Builder(context, "status")
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("$name · pin ${ping.battery}%" + if (ping.charging) " (đang sạc)" else "")
+            .setContentTitle(context.getString(if (ping.charging) R.string.status_charging else R.string.status_battery, name, ping.battery))
             .setGroup("status")
             .setOnlyAlertOnce(true)
             .build(),
     )
     if (ping.battery <= LOW_BATTERY && !ping.charging) {
-        context.show("battery", "$name sắp hết pin", "Còn ${ping.battery}%.", quiet = true)
+        context.show("battery", context.getString(R.string.battery_low, name), context.getString(R.string.battery_left, ping.battery), quiet = true)
     } else {
         manager.cancel("battery", 0)
     }
