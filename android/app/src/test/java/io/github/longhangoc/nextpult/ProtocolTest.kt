@@ -1,5 +1,6 @@
 package io.github.longhangoc.nextpult
 
+import org.json.JSONArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,10 +12,11 @@ import java.util.Base64
 
 class ProtocolTest {
     private val key = ByteArray(32) { it.toByte() }
-    private val note = Note("0|pkg|1", "Zalo", "Mẹ", "Ăn cơm chưa 🍚")
+    private val note = Msg.Note("0|pkg|1", "com.zing.zalo", "Zalo", "Mẹ", "Ăn cơm chưa 🍚", true)
 
-    @Test fun roundtrip() {
-        assertEquals(note, open(seal(note, key), key))
+    @Test fun everyMessageRoundTrips() {
+        val all = listOf(note, Msg.Icon("a.b", "AAAA"), Msg.Hello("tok:en"), Msg.Reply("id", "r1", "dạ rồi", 5L), Msg.Result("r1", false))
+        for (m in all) assertEquals(m, open(seal(m, key), key))
         assertNotEquals(seal(note, key), seal(note, key))
     }
 
@@ -25,17 +27,17 @@ class ProtocolTest {
 
     @Test fun longVietnameseAndEmoji() {
         val long = "ế😀\"\n".repeat(2000)
-        for (n in listOf(note.copy(text = long), Note(long, long, long, long), Note("x".repeat(5000), long, long, long))) {
-            val payload = seal(n, key)
+        val big = listOf(
+            note.copy(text = long), Msg.Note(long, long, long, long, long, true), Msg.Reply("id", "r", long, 1L),
+        )
+        for (m in big) {
+            val payload = seal(m, key)
             assertTrue(Base64.getDecoder().decode(payload).size <= 2500)
             val out = open(payload, key)!!
-            for (field in listOf(out.id, out.app, out.title, out.text)) {
-                // A split surrogate pair does not survive a UTF-8 round trip.
-                assertEquals(field, String(field.toByteArray(), Charsets.UTF_8))
-                assertFalse(field.contains('?'))
-            }
+            assertFalse(out.toString().contains('?'))
+            assertEquals(out.toString(), String(out.toString().toByteArray(), Charsets.UTF_8))
         }
-        val cut = open(seal(note.copy(text = long), key), key)!!
+        val cut = open(seal(note.copy(text = long), key), key) as Msg.Note
         assertEquals("Mẹ", cut.title)
         assertTrue(cut.text.isNotEmpty() && long.startsWith(cut.text))
     }
@@ -106,7 +108,33 @@ class ProtocolTest {
         val active = (1..41).map { "n$it" to it.toLong() }.shuffled()
         assertEquals(listOf("n1", "n2"), toCancel(active, "new", 40))
         assertEquals(emptyList<String>(), toCancel(active.take(39), "new", 40))
-        // Updating one that is already shown needs no room.
         assertEquals(listOf("n1"), toCancel(active, "n5", 40))
+    }
+
+    @Test fun staleOrRepeatedReplyIsIgnored() {
+        val now = 1_000_000_000L
+        val reply = Msg.Reply("id", "r1", "ok", now - 1000)
+        assertTrue(acceptReply(reply, now, emptySet()))
+        assertFalse(acceptReply(reply, now, setOf("r1")))
+        assertFalse(acceptReply(reply.copy(at = now - 11 * 60_000), now, emptySet()))
+    }
+
+    @Test fun iconNameCannotLeaveItsFolder() {
+        assertTrue(isPackageName("com.zing.zalo"))
+        for (bad in listOf("", "..", "../x", "a/b", "a..b", ".a")) assertFalse(bad, isPackageName(bad))
+    }
+
+    @Test fun history() {
+        var list = JSONArray()
+        list = addEntry(list, entry(note, 1), 3)
+        list = addEntry(list, entry(note, 2), 3) // same notification, same text
+        assertEquals(1, list.length())
+        list = addEntry(list, entry(note.copy(text = "2"), 3), 3)
+        list = addEntry(list, entry(note.copy(text = "3"), 4), 3)
+        list = addEntry(list, entry(note.copy(text = "4"), 5), 3)
+        assertEquals(listOf("2", "3", "4"), (0 until list.length()).map { list.getJSONObject(it).getString("text") })
+        list = addEntry(list, replyEntry(note.id, "r1", "dạ", 6), 3)
+        list = setStatus(list, "r1", "sent")
+        assertEquals("sent", list.getJSONObject(2).getString("status"))
     }
 }

@@ -1,7 +1,14 @@
 package io.github.longhangoc.nextpult
 
 import android.app.Notification
+import android.app.RemoteInput
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.work.BackoffPolicy
@@ -13,14 +20,31 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 class Listener : NotificationListenerService() {
     private val sent = LinkedHashMap<String, String>()
+
+    override fun onListenerConnected() {
+        instance = this
+    }
+
+    override fun onListenerDisconnected() {
+        instance = null
+    }
+
+    companion object {
+        @Volatile var instance: Listener? = null
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val store = Store(this)
@@ -46,7 +70,9 @@ class Listener : NotificationListenerService() {
         val app = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
         }.getOrDefault(sbn.packageName)
-        enqueue(this, sbn.key, pairing, seal(Note(sbn.key, app, title, text), pairing.key))
+        val context = applicationContext
+        thread { sendIcon(context, sbn.packageName, pairing) } // drawing and compressing is not main-thread work
+        enqueue(this, sbn.key, Msg.Note(sbn.key, sbn.packageName, app, title, text, replyAction(n) != null))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -54,26 +80,89 @@ class Listener : NotificationListenerService() {
     }
 }
 
-/** A newer version of the same notification replaces one still waiting, so retries cannot reorder them. */
-fun enqueue(context: Context, id: String, pairing: Pairing, payload: String) {
+private fun replyAction(n: Notification): Notification.Action? = n.actions
+    ?.filter { action -> action.remoteInputs?.any { it.allowFreeFormInput } == true }
+    ?.let { found -> found.firstOrNull { Build.VERSION.SDK_INT >= 28 && it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY } ?: found.firstOrNull() }
+
+/** Once per app and pairing; marked as sent only after the server accepted it. */
+private fun sendIcon(context: Context, pkg: String, pairing: Pairing) {
+    val mark = "${pairId(pairing)}:$pkg"
+    if (mark in Store(context).sentIcons) return
+    val drawable = runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull() ?: return
+    for ((size, quality) in listOf(72 to 80, 56 to 70, 48 to 60, 32 to 50)) {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(Canvas(bitmap))
+        val bytes = ByteArrayOutputStream()
+        @Suppress("DEPRECATION") // WEBP_LOSSY needs API 30
+        bitmap.compress(Bitmap.CompressFormat.WEBP, quality, bytes)
+        val icon = Msg.Icon(pkg, Base64.getEncoder().encodeToString(bytes.toByteArray()))
+        if (fits(icon)) return enqueue(context, "icon:$pkg", icon, iconMark = mark)
+    }
+}
+
+/** Tells the receiver where to send replies. */
+fun sendHello(context: Context) {
+    if (FirebaseApp.getApps(context).isEmpty() || Store(context).pairing == null) return
+    FirebaseMessaging.getInstance().token.addOnSuccessListener { enqueue(context, "hello", Msg.Hello(it)) }
+}
+
+@Synchronized
+fun handleReply(context: Context, reply: Msg.Reply) {
+    val store = Store(context)
+    val now = System.currentTimeMillis()
+    val recent = store.seenReplies.filter { now - it.substringAfter(' ').toLong() < 20 * 60_000 }.toSet()
+    val seen = recent.map { it.substringBefore(' ') }.toSet()
+    if (reply.rid in seen) return
+    store.seenReplies = recent + "${reply.rid} $now"
+    val ok = acceptReply(reply, now, seen) && runCatching { deliver(context, store, reply) }.getOrDefault(false)
+    if (ok) store.event("Đã trả lời") else store.error("Không gửi được một câu trả lời")
+    enqueue(context, "result:${reply.rid}", Msg.Result(reply.rid, ok))
+}
+
+private fun deliver(context: Context, store: Store, reply: Msg.Reply): Boolean {
+    // The process may have just been started by FCM, before the system rebound the listener.
+    if (Listener.instance == null) {
+        NotificationListenerService.requestRebind(ComponentName(context, Listener::class.java))
+        repeat(50) { if (Listener.instance == null) Thread.sleep(100) }
+    }
+    // Only apps the user chose to forward can be replied to.
+    val sbn = Listener.instance?.activeNotifications
+        ?.firstOrNull { it.key == reply.id && it.packageName in store.allowedApps } ?: return false
+    val action = replyAction(sbn.notification) ?: return false
+    val inputs = action.remoteInputs.filter { it.allowFreeFormInput }.toTypedArray()
+    val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
+    val fill = Intent()
+    RemoteInput.addResultsToIntent(inputs, fill, results)
+    action.actionIntent.send(context, 0, fill)
+    return true
+}
+
+/** A newer message of the same [name] replaces one still waiting, so retries cannot reorder them. */
+fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, rid: String? = null) {
+    val target = Store(context).target() ?: return
+    val data = workDataOf(
+        "payload" to seal(msg, target.key), "pair" to pairId(target), "at" to System.currentTimeMillis(),
+        "icon" to iconMark, "rid" to rid, "note" to (msg is Msg.Note),
+    )
     val request = OneTimeWorkRequestBuilder<SendWorker>()
-        .setInputData(workDataOf("payload" to payload, "pair" to pairId(pairing), "at" to System.currentTimeMillis()))
+        .setInputData(data)
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
         .build()
-    WorkManager.getInstance(context).enqueueUniqueWork(id, ExistingWorkPolicy.REPLACE, request)
+    WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
 }
 
 class SendWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val store = Store(applicationContext)
-        val pairing = store.pairing ?: return Result.failure()
-        val payload = inputData.getString("payload") ?: return Result.failure()
+        val pairing = store.target() ?: return fail(store)
+        val payload = inputData.getString("payload") ?: return fail(store)
         // Sealed with an older key: the receiver could not read it.
-        if (inputData.getInt("pair", 0) != pairId(pairing)) return Result.failure()
+        if (inputData.getInt("pair", 0) != pairId(pairing)) return fail(store)
         if (System.currentTimeMillis() - inputData.getLong("at", 0) > TimeUnit.HOURS.toMillis(24)) {
             store.error("Bỏ một tin không gửi được trong 24 giờ")
-            return Result.failure()
+            return fail(store)
         }
         val status = try {
             post(pairing, payload)
@@ -83,8 +172,11 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
         }
         return when (outcome(status)) {
             Outcome.DONE -> {
-                store.error(null)
-                store.event("Gửi")
+                inputData.getString("icon")?.let { store.sentIcons += it }
+                if (inputData.getBoolean("note", false)) {
+                    store.error(null)
+                    store.event("Gửi")
+                }
                 Result.success()
             }
             Outcome.RETRY -> {
@@ -93,18 +185,27 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
             }
             Outcome.UNPAIR -> {
                 // A re-pair may have happened while this request was in flight.
-                if (store.pairing?.token == pairing.token) {
-                    store.pairing = null
-                    store.error("Máy nhận đã đổi mã. Hãy ghép đôi lại")
-                    applicationContext.show("unpaired", "NextPult đã ngừng gửi", "Mở app và quét lại mã trên máy nhận.")
+                if (store.target()?.token == pairing.token) {
+                    if (store.role == "send") {
+                        store.pairing = null
+                        store.error("Máy nhận đã đổi mã. Hãy ghép đôi lại")
+                        applicationContext.show("unpaired", "NextPult đã ngừng gửi", "Mở app và quét lại mã trên máy nhận.")
+                    } else {
+                        store.peerToken = null
+                    }
                 }
-                Result.failure()
+                fail(store)
             }
             Outcome.DROP -> {
                 store.error("Máy chủ từ chối tin (mã $status)")
-                Result.failure()
+                fail(store)
             }
         }
+    }
+
+    private fun fail(store: Store): Result {
+        inputData.getString("rid")?.let { History.status(applicationContext, it, "failed") }
+        return Result.failure()
     }
 
     private fun post(pairing: Pairing, payload: String): Int {

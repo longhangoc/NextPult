@@ -46,7 +46,8 @@ Các máy này hay tắt app chạy nền. Trong Thông tin ứng dụng, bật 
 rồi khoá app trong màn hình đa nhiệm. ROM nội địa còn phải bật **Dịch vụ cơ bản của Google**.
 
 ## Giới hạn
-- Chuyển một chiều, không có ảnh, icon, trả lời hay xoá đồng bộ.
+- Không chuyển ảnh trong thông báo, không xoá đồng bộ.
+- Trả lời được khi app gốc có nút trả lời và thông báo còn trên máy gửi.
 - Android 15 trở lên có thể che mã OTP đối với app bên thứ ba.
 - Máy nhận đổi mã thì máy gửi phải quét lại.
 

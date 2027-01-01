@@ -1,5 +1,6 @@
 package io.github.longhangoc.nextpult
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 import java.security.SecureRandom
@@ -8,7 +9,13 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-data class Note(val id: String, val app: String, val title: String, val text: String)
+sealed interface Msg {
+    data class Note(val id: String, val pkg: String, val app: String, val title: String, val text: String, val canReply: Boolean) : Msg
+    data class Icon(val pkg: String, val data: String) : Msg
+    data class Hello(val token: String) : Msg
+    data class Reply(val id: String, val rid: String, val text: String, val at: Long) : Msg
+    data class Result(val rid: String, val ok: Boolean) : Msg
+}
 
 class Pairing(val url: String, val token: String, val key: ByteArray)
 
@@ -16,35 +23,58 @@ private const val NONCE = 12
 private const val TAG = 16
 private const val MAX_PLAIN = 2500 - NONCE - TAG // FCM data messages cap out around 4 KB after base64
 
-fun seal(note: Note, key: ByteArray): String {
+fun seal(msg: Msg, key: ByteArray): String {
     val nonce = ByteArray(NONCE).also { SecureRandom().nextBytes(it) }
-    return Base64.getEncoder().encodeToString(nonce + cipher(Cipher.ENCRYPT_MODE, key, nonce).doFinal(encode(note)))
+    return Base64.getEncoder().encodeToString(nonce + cipher(Cipher.ENCRYPT_MODE, key, nonce).doFinal(encode(msg)))
 }
 
-fun open(payload: String, key: ByteArray): Note? = runCatching {
+fun open(payload: String, key: ByteArray): Msg? = runCatching {
     val bytes = Base64.getDecoder().decode(payload)
     val plain = cipher(Cipher.DECRYPT_MODE, key, bytes.copyOf(NONCE)).doFinal(bytes, NONCE, bytes.size - NONCE)
-    val json = JSONObject(String(plain, Charsets.UTF_8))
-    Note(json.getString("id"), json.getString("app"), json.getString("title"), json.getString("text"))
+    val j = JSONObject(String(plain, Charsets.UTF_8))
+    when (j.getString("type")) {
+        "note" -> Msg.Note(
+            j.getString("id"), j.getString("pkg"), j.getString("app"), j.getString("title"), j.getString("text"),
+            j.getBoolean("canReply"),
+        )
+        "icon" -> Msg.Icon(j.getString("pkg"), j.getString("data"))
+        "hello" -> Msg.Hello(j.getString("token"))
+        "reply" -> Msg.Reply(j.getString("id"), j.getString("rid"), j.getString("text"), j.getLong("at"))
+        "result" -> Msg.Result(j.getString("rid"), j.getBoolean("ok"))
+        else -> null
+    }
 }.getOrNull()
 
 private fun cipher(mode: Int, key: ByteArray, nonce: ByteArray) = Cipher.getInstance("AES/GCM/NoPadding").apply {
     init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG * 8, nonce))
 }
 
-private fun encode(note: Note): ByteArray {
-    // Cut order: text, title, app, id.
-    val fields = arrayOf(note.text, note.title, note.app, note.id)
+private fun toJson(msg: Msg) = JSONObject().apply {
+    when (msg) {
+        is Msg.Note -> put("type", "note").put("id", msg.id).put("pkg", msg.pkg).put("app", msg.app)
+            .put("title", msg.title).put("text", msg.text).put("canReply", msg.canReply)
+        is Msg.Icon -> put("type", "icon").put("pkg", msg.pkg).put("data", msg.data)
+        is Msg.Hello -> put("type", "hello").put("token", msg.token)
+        is Msg.Reply -> put("type", "reply").put("id", msg.id).put("rid", msg.rid).put("text", msg.text).put("at", msg.at)
+        is Msg.Result -> put("type", "result").put("rid", msg.rid).put("ok", msg.ok)
+    }
+}
+
+/** False if [seal] would have to cut something out of [msg]. */
+fun fits(msg: Msg) = toJson(msg).toString().toByteArray().size <= MAX_PLAIN
+
+private fun encode(msg: Msg): ByteArray {
+    val json = toJson(msg)
     while (true) {
-        val bytes = JSONObject().put("text", fields[0]).put("title", fields[1]).put("app", fields[2]).put("id", fields[3])
-            .toString().toByteArray()
+        val bytes = json.toString().toByteArray()
         val over = bytes.size - MAX_PLAIN
         if (over <= 0) return bytes
-        val i = fields.indexOfFirst { it.isNotEmpty() }
-        val points = fields[i].codePointCount(0, fields[i].length)
+        // Cut order: text, title, app, id, pkg.
+        val name = listOf("text", "title", "app", "id", "pkg").firstOrNull { json.optString(it).isNotEmpty() } ?: return bytes
+        val value = json.getString(name)
         // A code point is at most 6 bytes in JSON, so this never cuts more than needed.
-        val keep = (points - maxOf(1, over / 6)).coerceAtLeast(0)
-        fields[i] = fields[i].substring(0, fields[i].offsetByCodePoints(0, keep))
+        val keep = (value.codePointCount(0, value.length) - maxOf(1, over / 6)).coerceAtLeast(0)
+        json.put(name, value.substring(0, value.offsetByCodePoints(0, keep)))
     }
 }
 
@@ -107,3 +137,32 @@ fun toCancel(active: List<Pair<String, Long>>, incoming: String, limit: Int): Li
     val others = active.filter { it.first != incoming }
     return others.sortedBy { it.second }.take((others.size - limit + 1).coerceAtLeast(0)).map { it.first }
 }
+
+private const val REPLY_WINDOW = 10 * 60_000L
+
+/** A late or repeated reply must not be sent in the user's name. */
+fun acceptReply(reply: Msg.Reply, now: Long, seen: Set<String>) =
+    reply.rid !in seen && kotlin.math.abs(now - reply.at) <= REPLY_WINDOW
+
+// The package name becomes a file name, so it must not be able to name anything else.
+fun isPackageName(s: String) = s.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*"))
+
+fun entry(note: Msg.Note, at: Long): JSONObject = JSONObject()
+    .put("id", note.id).put("pkg", note.pkg).put("app", note.app).put("title", note.title)
+    .put("text", note.text).put("canReply", note.canReply).put("at", at)
+
+fun replyEntry(id: String, rid: String, text: String, at: Long): JSONObject = JSONObject()
+    .put("id", id).put("rid", rid).put("text", text).put("at", at).put("mine", true).put("status", "sending")
+
+private fun JSONArray.items() = (0 until length()).map { getJSONObject(it) }
+
+fun addEntry(list: JSONArray, new: JSONObject, max: Int): JSONArray {
+    val old = list.items()
+    val previous = old.lastOrNull { it.getString("id") == new.getString("id") && !it.optBoolean("mine") }
+    val repeat = !new.optBoolean("mine") && previous != null &&
+        previous.getString("title") == new.getString("title") && previous.getString("text") == new.getString("text")
+    return if (repeat) list else JSONArray((old + new).takeLast(max))
+}
+
+fun setStatus(list: JSONArray, rid: String, status: String): JSONArray =
+    JSONArray(list.items().onEach { if (it.optString("rid") == rid) it.put("status", status) })

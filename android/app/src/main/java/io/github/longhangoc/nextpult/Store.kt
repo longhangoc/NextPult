@@ -24,7 +24,34 @@ class Store(context: Context) {
         set(v) = put("firebase", v)
     var key: ByteArray?
         get() = string("key")?.let { Base64.getDecoder().decode(it) }
-        set(v) = put("key", v?.let { Base64.getEncoder().encodeToString(it) })
+        set(v) {
+            put("key", v?.let { Base64.getEncoder().encodeToString(it) })
+            if (v == null) peerToken = null
+        }
+    var peerToken: String? // the sender's FCM token, learned by the receiver
+        get() = string("peer")
+        set(v) = put("peer", v)
+
+    /** Where this phone sends to: the receiver when sending, the sender when replying. */
+    fun target(): Pairing? = if (role == "send") {
+        pairing
+    } else {
+        val url = workerUrl
+        val token = peerToken
+        val secret = key
+        if (url == null || token == null || secret == null) null else Pairing(url, token, secret)
+    }
+
+    var sentIcons: Set<String>
+        get() = prefs.getStringSet("icons", null).orEmpty()
+        set(v) = prefs.edit().putStringSet("icons", v).apply()
+
+    /** Reply ids seen recently, as "rid time". */
+    var seenReplies: Set<String>
+        get() = prefs.getStringSet("seen", null).orEmpty()
+        set(v) = prefs.edit().putStringSet("seen", v).apply()
+
+    fun changed() = prefs.edit().putLong("history", System.nanoTime()).apply()
     var pairing: Pairing?
         get() = string("pairing")?.let(::parsePairing)
         set(v) = put("pairing", v?.toQr())
