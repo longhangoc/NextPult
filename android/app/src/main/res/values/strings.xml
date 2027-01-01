@@ -207,4 +207,5 @@
     <string name="edit_apps">Change apps</string>
     <string name="need_app_battery">To send replies with the screen off, set these apps\' battery use to Unrestricted: App info → App battery usage → Allow background usage.</string>
     <string name="open_app_battery">Open %1$s</string>
+    <string name="reply_cancelled">the app cancelled this reply button, reply again once a new message arrives</string>
 </resources>

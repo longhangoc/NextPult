@@ -315,19 +315,19 @@ class ProtocolTest {
 
     @Test fun rememberedReplyButtonsNeverPointAtAnotherChat() {
         val cache = ReplyCache<String>(2)
-        cache.put("k1", "Lan", "intentA")
-        assertEquals("intentA", cache.get("k1", "Lan"))
-        assertNull(cache.get("k1", "Nam"))
-        // The app reused the same button for someone else: the old chat must not use it any more.
-        cache.put("k2", "Nam", "intentA")
-        assertNull(cache.get("k1", "Lan"))
-        assertEquals("intentA", cache.get("k2", "Nam"))
+        cache.put("k1", "Lan", listOf("intentA", "watchA"))
+        assertEquals(listOf("intentA", "watchA"), cache.get("k1", "Lan"))
+        assertEquals(emptyList<String>(), cache.get("k1", "Nam"))
+        // The app reused one of the buttons for someone else: the old chat must not use any of them.
+        cache.put("k2", "Nam", listOf("watchA"))
+        assertEquals(emptyList<String>(), cache.get("k1", "Lan"))
+        assertEquals(listOf("watchA"), cache.get("k2", "Nam"))
         // Oldest goes first when full; using a chat again keeps it.
-        cache.put("k3", "Mai", "intentB")
-        cache.put("k2", "Nam", "intentA")
-        cache.put("k4", "Hà", "intentC")
-        assertNull(cache.get("k3", "Mai"))
-        assertEquals("intentA", cache.get("k2", "Nam"))
+        cache.put("k3", "Mai", listOf("intentB"))
+        cache.put("k2", "Nam", listOf("watchA"))
+        cache.put("k4", "Hà", listOf("intentC"))
+        assertEquals(emptyList<String>(), cache.get("k3", "Mai"))
+        assertEquals(listOf("watchA"), cache.get("k2", "Nam"))
     }
 
     @Test fun anUnconfirmedReplyIsNotCalledSent() {

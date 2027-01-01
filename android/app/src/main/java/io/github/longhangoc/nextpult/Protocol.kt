@@ -363,18 +363,18 @@ fun conversations(newestFirst: List<JSONObject>): List<Conversation> {
  * A button that reappears under another title has been reused by the app, so the old chat loses it.
  */
 class ReplyCache<T>(private val max: Int) {
-    private val entries = LinkedHashMap<Pair<String, String>, T>()
+    private val entries = LinkedHashMap<Pair<String, String>, List<T>>()
 
     @Synchronized
-    fun put(id: String, title: String, action: T) {
+    fun put(id: String, title: String, buttons: List<T>) {
         entries.remove(id to title) // re-inserting moves it to the newest end
-        entries.entries.removeAll { it.value == action && it.key.second != title }
-        entries[id to title] = action
+        entries.entries.removeAll { old -> old.key.second != title && old.value.any { it in buttons } }
+        entries[id to title] = buttons
         if (entries.size > max) entries.remove(entries.keys.first())
     }
 
     @Synchronized
-    fun get(id: String, title: String): T? = entries[id to title]
+    fun get(id: String, title: String): List<T> = entries[id to title].orEmpty()
 }
 
 /** One or two letters for an avatar; empty when the name has none, such as an emoji. */

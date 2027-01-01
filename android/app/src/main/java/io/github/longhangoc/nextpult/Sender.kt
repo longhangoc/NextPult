@@ -51,10 +51,10 @@ class Listener : NotificationListenerService() {
 
     private fun remember(sbn: StatusBarNotification) {
         if (sbn.packageName !in Store(this).allowedApps) return
-        val action = replyAction(sbn.notification) ?: return
+        val buttons = replyButtons(sbn).ifEmpty { return }
         val store = Store(this)
         if (sbn.packageName !in store.replyApps) store.replyApps += sbn.packageName
-        replies.put(sbn.key, titleOf(sbn.notification), Reply(sbn.packageName, action.actionIntent, action.remoteInputs))
+        replies.put(sbn.key, titleOf(sbn.notification), buttons)
     }
 
     override fun onListenerConnected() {
@@ -106,7 +106,7 @@ class Listener : NotificationListenerService() {
         if (call) ringing.add(sbn.key)
         // Some apps remove and repost: a "gone" still waiting must not delete the new one.
         WorkManager.getInstance(this).cancelUniqueWork("gone:${sbn.key}")
-        sendSoon(this, sbn.key, Msg.Note(sbn.key, sbn.packageName, app, title, text, replyAction(n) != null, call))
+        sendSoon(this, sbn.key, Msg.Note(sbn.key, sbn.packageName, app, title, text, replyButtons(sbn).isNotEmpty(), call))
     }
 
     private fun touch(sbn: StatusBarNotification) {
@@ -146,11 +146,24 @@ private fun textOf(n: Notification): ChatText {
 
 private fun titleOf(n: Notification) = textOf(n).title
 
-private fun replyAction(n: Notification): Notification.Action? = n.actions
-    ?.filter { action -> action.remoteInputs?.any { it.allowFreeFormInput } == true }
-    // A button that opens a screen does nothing from the background, and Android reports no error.
-    ?.filterNot { Build.VERSION.SDK_INT >= 31 && it.actionIntent.isActivity }
-    ?.let { found -> found.firstOrNull { Build.VERSION.SDK_INT >= 28 && it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY } ?: found.firstOrNull() }
+/**
+ * Every way to answer, best first: the button on the phone, then the ones for a watch and a car.
+ * Apps such as Messenger cancel the first one early; the others often still work.
+ */
+private fun replyButtons(sbn: StatusBarNotification): List<Reply> {
+    val n = sbn.notification
+    fun pick(actions: List<Notification.Action>): Reply? {
+        val found = actions.filter { action -> action.actionIntent != null && action.remoteInputs?.any { it.allowFreeFormInput } == true }
+        val best = found.firstOrNull { Build.VERSION.SDK_INT >= 28 && it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY } ?: found.firstOrNull()
+        return best?.let { Reply(sbn.packageName, it.actionIntent, it.remoteInputs) }
+    }
+    val car = runCatching { Notification.CarExtender(n).unreadConversation }.getOrNull()
+    val carReply = car?.replyPendingIntent?.let { intent -> car.remoteInput?.let { Reply(sbn.packageName, intent, arrayOf(it)) } }
+    return listOfNotNull(pick(n.actions.orEmpty().toList()), pick(Notification.WearableExtender(n).actions), carReply)
+        // A button that opens a screen does nothing from the background, and Android reports no error.
+        .filterNot { Build.VERSION.SDK_INT >= 31 && it.intent.isActivity }
+        .distinct()
+}
 
 /** Once per app and pairing; marked as sent only after the server accepted it. */
 private fun sendIcon(context: Context, pkg: String, pairing: Pairing) {
@@ -267,27 +280,49 @@ private fun deliver(context: Context, store: Store, reply: Msg.Reply): String? {
         repeat(50) { if (Listener.instance == null) Thread.sleep(100) }
     }
     val listener = Listener.instance ?: return context.getString(R.string.no_listener)
-    val sbn = listener.activeNotifications?.firstOrNull { it.key == reply.id }
-    val button = if (sbn != null) {
-        // Some apps reuse one notification for different chats: never answer a different person.
-        if (titleOf(sbn.notification) != reply.title) return context.getString(R.string.title_changed)
-        replyAction(sbn.notification)?.let { Reply(sbn.packageName, it.actionIntent, it.remoteInputs) }
-            ?: return context.getString(R.string.no_reply_action)
-    } else {
-        // Read or dismissed on this phone: the button seen earlier usually still works.
-        listener.replies.get(reply.id, reply.title) ?: return context.getString(R.string.original_gone)
-    }
+    val active = listener.activeNotifications.orEmpty()
+    val sbn = active.firstOrNull { it.key == reply.id }
+    // Some apps reuse one notification for different chats: never answer a different person.
+    val same = sbn != null && titleOf(sbn.notification) == reply.title
+    // The same chat under a newer notification, unless two people share the name.
+    val newer = active.filter {
+        it.key != reply.id && it.packageName == reply.id.split('|').getOrNull(1) && // a key is "user|package|id|tag|uid"
+            it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && titleOf(it.notification) == reply.title
+    }.singleOrNull()
+    val buttons = (if (same) replyButtons(sbn!!) else emptyList()) +
+        listener.replies.get(reply.id, reply.title) + // read or dismissed on this phone: often still works
+        (newer?.let(::replyButtons).orEmpty())
     // Only apps the user chose to forward can be replied to.
-    if (button.pkg !in store.allowedApps) return context.getString(R.string.original_gone)
+    val usable = buttons.distinct().filter { it.pkg in store.allowedApps }
+    if (usable.isEmpty()) {
+        return context.getString(
+            when {
+                sbn == null -> R.string.original_gone
+                same -> R.string.no_reply_action
+                else -> R.string.title_changed
+            },
+        )
+    }
+    for (button in usable) {
+        // Cancelled means nothing was sent, so trying the next one cannot send twice.
+        try {
+            press(context, button, reply.text)
+            return null
+        } catch (_: PendingIntent.CanceledException) {
+        }
+    }
+    return context.getString(R.string.reply_cancelled)
+}
+
+private fun press(context: Context, button: Reply, text: String) {
     val inputs = button.inputs.filter { it.allowFreeFormInput }.toTypedArray()
-    val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
+    val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, text) } }
     // As the system's own reply box does. Without it the app runs at low priority, and while it is
     // frozen in the background Android may hold the reply back for two minutes.
     val fill = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
     RemoteInput.addResultsToIntent(inputs, fill, results)
     if (Build.VERSION.SDK_INT >= 28) RemoteInput.setResultsSource(fill, RemoteInput.SOURCE_FREE_FORM_INPUT)
     button.intent.send(context, 0, fill)
-    return null
 }
 
 /**

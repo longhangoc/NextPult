@@ -206,4 +206,5 @@
     <string name="edit_apps">Thay đổi ứng dụng</string>
     <string name="need_app_battery">Để trả lời được khi tắt màn hình, hãy đặt pin của các app này thành Không hạn chế: Thông tin ứng dụng → Mức sử dụng pin → Cho phép sử dụng trong nền.</string>
     <string name="open_app_battery">Mở %1$s</string>
+    <string name="reply_cancelled">app nhắn tin đã huỷ nút trả lời này, hãy trả lời khi có tin mới</string>
 </resources>
