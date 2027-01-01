@@ -23,7 +23,7 @@ Không được xảy ra: máy chủ đọc được nội dung; khoá service a
 | Wi-Fi nội bộ hoặc Bluetooth | Không cần máy chủ | Chỉ dùng ở gần, kết nối nền dễ rớt |
 
 ## Luồng dữ liệu
-1. B nhập cấu hình máy chủ (chưa nhập thì không ghép đôi được), khởi tạo Firebase, lấy FCM token, sinh khoá AES-256-GCM, hiện QR gồm: địa chỉ Worker, token, khoá.
+1. B quét QR trên trang của Worker (hoặc gõ địa chỉ), gọi `GET /config`, khởi tạo Firebase, lấy FCM token, sinh khoá AES-256-GCM, hiện QR gồm: địa chỉ Worker, token, khoá.
 2. A quét QR và lưu lại.
 3. A đọc thông báo bằng `NotificationListenerService`, lọc, mã hoá (nonce mới mỗi tin), gửi `POST /send {token, payload}`.
 4. Worker ký JWT bằng service account, lấy access token (lưu tạm đến gần hết hạn), gọi FCM HTTP v1 với data message, priority high, TTL 24 giờ.
@@ -42,13 +42,15 @@ Không được xảy ra: máy chủ đọc được nội dung; khoá service a
 
 ## Máy chủ
 - Firebase được khởi tạo lúc chạy trong `Application.onCreate` từ cấu hình đã lưu, không dùng `google-services.json`.
-- Cấu hình gồm: địa chỉ Worker (bắt buộc https), Project ID, App ID, API key, Sender ID. APK và mã nguồn không chứa cấu hình nào.
-- Chỉ B cần nhập cấu hình máy chủ. A nhận địa chỉ Worker từ QR và hiện địa chỉ đó để người dùng xác nhận.
+- Người dùng chỉ đưa cho app một thứ là địa chỉ Worker (bắt buộc https). Project ID, App ID, API key, Sender ID lấy từ `GET /config`. APK và mã nguồn không chứa cấu hình nào.
+- A nhận địa chỉ Worker từ QR của B và hiện địa chỉ đó để người dùng xác nhận.
 - Đổi máy chủ: app khởi động lại và phải ghép đôi lại.
 
 ## Worker
-- Một endpoint `POST /send`; kiểm tra kiểu và độ dài của `token`, `payload`.
-- Secret: JSON service account.
+- `POST /send`: kiểm tra kiểu và độ dài của `token`, `payload`.
+- `GET /config`: trả bốn giá trị Firebase phía client. Không cần mật khẩu vì đây là các giá trị vốn nằm sẵn trong mọi APK dùng Firebase.
+- `GET /`: trang hiện QR chứa địa chỉ Worker.
+- Hai secret dán vào form Deploy: JSON service account và file `google-services.json`. Endpoint không bao giờ trả về nội dung service account.
 - Giới hạn tần suất theo IP và theo token. Không ghi log nội dung hay token. Không có cơ sở dữ liệu.
 - Token hết hiệu lực (FCM `UNREGISTERED`): trả 410, A dừng gửi và yêu cầu ghép đôi lại.
 - Kèm nút "Deploy to Cloudflare" và hướng dẫn từng bước có ảnh (tạo dự án Firebase, triển khai Worker, nhập vào app). Đây là phần bắt buộc vì không có nó thì không dùng được app.
@@ -62,7 +64,7 @@ Giới hạn chấp nhận ở bản đầu: token của B đổi thì phải gh
 
 ## Kiểm thử
 - Unit test: mã hoá và giải mã, cắt nội dung, bộ lọc thông báo.
-- Worker: test kiểm tra đầu vào và ánh xạ lỗi FCM với `fetch` giả.
+- Worker: test kiểm tra đầu vào, ánh xạ lỗi FCM với `fetch` giả, và `/config` không lộ service account.
 - Máy thật: ghép đôi, gửi khi B tắt app, A mất mạng rồi có lại.
 
 ## Để người code quyết định
