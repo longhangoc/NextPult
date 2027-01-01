@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -35,6 +36,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -66,7 +69,11 @@ class Listener : NotificationListenerService() {
         @Volatile var instance: Listener? = null
     }
 
+    /** When each notification last changed or went away: an app that took a reply does one or the other. */
+    val touched = ConcurrentHashMap<String, Long>()
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        touch(sbn)
         val store = Store(this)
         if (store.role != "send") return
         val pairing = store.pairing ?: return
@@ -79,7 +86,7 @@ class Listener : NotificationListenerService() {
         val fingerprint = "$title\u0000$text"
         val call = isRinging(n.category, n.fullScreenIntent != null, n.extras.getInt("android.callType", 0))
         // Answered: the notification stays but the other phone must stop ringing.
-        if (!call && ringing.remove(sbn.key)) enqueue(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
+        if (!call && ringing.remove(sbn.key)) sendSoon(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
         val forward = shouldForward(
             sbn.packageName,
             store.allowedApps,
@@ -99,10 +106,16 @@ class Listener : NotificationListenerService() {
         if (call) ringing.add(sbn.key)
         // Some apps remove and repost: a "gone" still waiting must not delete the new one.
         WorkManager.getInstance(this).cancelUniqueWork("gone:${sbn.key}")
-        enqueue(this, sbn.key, Msg.Note(sbn.key, sbn.packageName, app, title, text, replyAction(n) != null, call))
+        sendSoon(this, sbn.key, Msg.Note(sbn.key, sbn.packageName, app, title, text, replyAction(n) != null, call))
+    }
+
+    private fun touch(sbn: StatusBarNotification) {
+        if (touched.size > 200) touched.clear()
+        touched[sbn.key] = SystemClock.elapsedRealtime()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        touch(sbn)
         sent.remove(sbn.key)
         val rang = ringing.remove(sbn.key)
         // Music players and other ongoing notifications were never forwarded.
@@ -112,7 +125,7 @@ class Listener : NotificationListenerService() {
         if (store.role != "send" || sbn.packageName !in store.allowedApps) return
         if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         // Its own queue name, so it cannot replace a message that is still waiting to be sent.
-        enqueue(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
+        sendSoon(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
     }
 }
 
@@ -126,6 +139,8 @@ private fun titleOf(n: Notification) = n.extras.getCharSequence(Notification.EXT
 
 private fun replyAction(n: Notification): Notification.Action? = n.actions
     ?.filter { action -> action.remoteInputs?.any { it.allowFreeFormInput } == true }
+    // A button that opens a screen does nothing from the background, and Android reports no error.
+    ?.filterNot { Build.VERSION.SDK_INT >= 31 && it.actionIntent.isActivity }
     ?.let { found -> found.firstOrNull { Build.VERSION.SDK_INT >= 28 && it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY } ?: found.firstOrNull() }
 
 /** Once per app and pairing; marked as sent only after the server accepted it. */
@@ -170,24 +185,56 @@ fun handleReply(context: Context, reply: Msg.Reply, lowered: Boolean) {
     context.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nextpult:reply")
         .acquire(30_000)
+    wakeScreen(context, store)
+    val started = SystemClock.elapsedRealtime()
     val problem = if (!acceptReply(reply, now, seen)) {
         context.getString(R.string.reply_old)
     } else {
         runCatching { deliver(context, store, reply) }.getOrElse { context.getString(R.string.app_refused, it.javaClass.simpleName) }
     }
     if (problem == null) store.event(context.getString(R.string.event_replied)) else store.error(context.getString(R.string.reply_error, problem))
-    showReplied(context, reply, problem)
-    sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem?.let { "$it ($delay)" } ?: delay))
+    val confirmed = problem == null && appReacted(reply.id, started)
+    showReplied(context, reply, problem, confirmed)
+    sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem?.let { "$it ($delay)" } ?: delay, confirmed))
+}
+
+/**
+ * With the screen off Android cuts the network of most apps, so the messaging app takes the text
+ * but cannot send it. A short, dim wake-up gives it the network back.
+ */
+private fun wakeScreen(context: Context, store: Store) {
+    val power = context.getSystemService(PowerManager::class.java)
+    if (!store.wakeForReply || power.isInteractive) return
+    @Suppress("DEPRECATION") // the replacement needs a visible activity
+    val flags = PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP
+    runCatching { power.newWakeLock(flags, "nextpult:screen").acquire(12_000) }
+    Thread.sleep(1_500) // the network needs a moment to come back
+}
+
+/** Waits a little for the messaging app to update or remove the notification it was answered from. */
+private fun appReacted(id: String, since: Long): Boolean {
+    repeat(30) {
+        if ((Listener.instance?.touched?.get(id) ?: 0) > since) return true
+        Thread.sleep(200)
+    }
+    return false
 }
 
 /**
  * Tells the owner what was sent in their name. It also matters for delivery: FCM lowers the
  * priority of an app whose high-priority messages never show anything.
  */
-private fun showReplied(context: Context, reply: Msg.Reply, problem: String?) {
+private fun showReplied(context: Context, reply: Msg.Reply, problem: String?, confirmed: Boolean) {
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel("replied", context.getString(R.string.channel_replied), NotificationManager.IMPORTANCE_LOW))
-    val title = context.getString(if (problem == null) R.string.replied_to else R.string.not_replied_to, reply.title)
+    val title = context.getString(
+        when {
+            problem != null -> R.string.not_replied_to
+            confirmed -> R.string.replied_to
+            else -> R.string.unconfirmed_to
+        },
+        reply.title,
+    )
     manager.notify(
         reply.rid, 0,
         Notification.Builder(context, "replied")
@@ -224,12 +271,13 @@ private fun deliver(context: Context, store: Store, reply: Msg.Reply): String? {
     val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
     val fill = Intent()
     RemoteInput.addResultsToIntent(inputs, fill, results)
+    if (Build.VERSION.SDK_INT >= 28) RemoteInput.setResultsSource(fill, RemoteInput.SOURCE_FREE_FORM_INPUT)
     button.intent.send(context, 0, fill)
     return null
 }
 
 /**
- * Replies and their results are sent straight away, because some phones hold background jobs back;
+ * Messages are sent straight away, because phones hold background jobs back while locked;
  * the queue is only the fallback. Must not run on the main thread.
  */
 fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
@@ -237,8 +285,29 @@ fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
     val status = runCatching { post(target, seal(msg, target.key), 8_000) }.getOrNull()
     if (status == 200) {
         rid?.let { History.status(context, it, "server") }
+        if (msg is Msg.Note) {
+            Store(context).error(null)
+            Store(context).event(context.getString(R.string.event_sent))
+        }
     } else {
         enqueue(context, name, msg, rid = rid) // the queue handles retries, unpairing and errors
+    }
+}
+
+// One thread, so a message and its "gone" leave in the order they happened.
+private val outbox = Executors.newSingleThreadExecutor()
+
+/** [sendNow] from the main thread, keeping the phone awake until it is done. */
+private fun sendSoon(context: Context, name: String, msg: Msg) {
+    val app = context.applicationContext
+    val awake = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nextpult:send")
+    awake.acquire(60_000)
+    outbox.execute {
+        try {
+            sendNow(app, name, msg)
+        } finally {
+            if (awake.isHeld) awake.release()
+        }
     }
 }
 
@@ -253,9 +322,13 @@ private fun post(pairing: Pairing, payload: String, timeout: Int): Int {
         http.setRequestProperty("content-type", "application/json")
         val body = JSONObject().put("token", pairing.token).put("payload", payload)
         http.outputStream.use { it.write(body.toString().toByteArray()) }
-        return http.responseCode
-    } finally {
+        val status = http.responseCode
+        // Read to the end and not disconnected, so the next message reuses the connection.
+        (if (status < 400) http.inputStream else http.errorStream)?.use { it.readBytes() }
+        return status
+    } catch (e: IOException) {
         http.disconnect()
+        throw e
     }
 }
 

@@ -199,4 +199,8 @@
     <string name="server_needed">Bạn cần tự tạo máy chủ thông báo trước</string>
     <string name="cannot_reply">Thông báo này không trả lời được.</string>
     <string name="call_label">📞 Cuộc gọi</string>
+    <string name="state_unconfirmed">đã chuyển cho app, chưa xác nhận</string>
+    <string name="unconfirmed_to">Đã chuyển, chưa xác nhận: %1$s</string>
+    <string name="wake_reply">Bật sáng màn hình khi trả lời hộ</string>
+    <string name="wake_reply_detail">Vài giây, để app nhắn tin gửi đi được thật</string>
 </resources>

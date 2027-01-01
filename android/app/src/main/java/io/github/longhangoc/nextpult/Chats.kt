@@ -178,6 +178,7 @@ private fun Bubble(activity: MainActivity, row: JSONObject) {
                 ReplyState.WAITING -> R.string.state_waiting
                 ReplyState.NO_ANSWER -> R.string.state_no_answer
                 ReplyState.SENT -> R.string.state_sent
+                ReplyState.UNCONFIRMED -> R.string.state_unconfirmed
                 ReplyState.FAILED -> R.string.state_failed
             }
         }
@@ -191,8 +192,7 @@ private fun Bubble(activity: MainActivity, row: JSONObject) {
             Text(it, Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.labelSmall, color = if (failed) colors.error else colors.outline)
         }
         if (!mine) CopyChip(activity, row)
-        // Only a definite failure: anything else may still arrive, and would then be sent twice.
-        if (mine && failed && row.optString("title").isNotEmpty()) {
+        if (mine && canResend(row.optString("status")) && row.optString("title").isNotEmpty()) {
             TextButton({
                 val context = activity.applicationContext
                 thread { sendReply(context, row.optString("id"), row.optString("title"), row.optString("text")) }

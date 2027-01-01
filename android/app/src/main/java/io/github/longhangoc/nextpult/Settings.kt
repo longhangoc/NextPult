@@ -162,6 +162,13 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
     if (role == "send") {
         Group(stringResource(R.string.connection)) {
             Item(Icons.Filled.Search, stringResource(R.string.pair_other)) { activity.pair() }
+            val wake = remember(tick) { store.wakeForReply }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.wake_reply)) },
+                supportingContent = { Text(stringResource(R.string.wake_reply_detail)) },
+                trailingContent = { Switch(wake, { store.wakeForReply = it }) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
         }
     }
 

@@ -79,6 +79,10 @@ class Store(private val context: Context) {
     fun guideProject(kind: SetupFile) = string("guide${kind.name}")
     fun setGuideProject(kind: SetupFile, id: String?) = put("guide${kind.name}", id)
 
+    var wakeForReply: Boolean // light the sender's screen briefly so the messaging app gets its network
+        get() = prefs.getBoolean("wake", true)
+        set(v) = prefs.edit().putBoolean("wake", v).apply()
+
     fun changed() = prefs.edit().putLong("history", System.nanoTime()).apply()
     var pairing: Pairing?
         get() = string("pairing")?.let(::parsePairing)

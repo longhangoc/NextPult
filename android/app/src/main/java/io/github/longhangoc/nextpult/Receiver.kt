@@ -58,7 +58,11 @@ class Receiver : FirebaseMessagingService() {
                 store.peerName = msg.name.ifEmpty { null }
                 sendNow(this, "welcome", Msg.Welcome(deviceName(this))) // tells the sender it worked
             }
-            is Msg.Result -> if (msg.ok) History.status(this, msg.rid, "sent", msg.reason) else replyFailed(this, msg.rid, msg.reason)
+            is Msg.Result -> if (msg.ok) {
+                History.status(this, msg.rid, if (msg.confirmed) "sent" else "passed", msg.reason)
+            } else {
+                replyFailed(this, msg.rid, msg.reason)
+            }
             is Msg.Reply, is Msg.Welcome -> Unit // only the sending phone acts on these
         }
     }

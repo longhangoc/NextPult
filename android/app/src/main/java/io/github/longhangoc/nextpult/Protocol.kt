@@ -18,7 +18,8 @@ sealed interface Msg {
     data class Hello(val token: String, val name: String = "") : Msg
     data class Welcome(val name: String) : Msg // the receiver confirms the pairing
     data class Reply(val id: String, val title: String, val rid: String, val text: String, val at: Long) : Msg
-    data class Result(val rid: String, val ok: Boolean, val reason: String = "") : Msg
+    /** [confirmed]: the messaging app visibly reacted, rather than only being handed the text. */
+    data class Result(val rid: String, val ok: Boolean, val reason: String = "", val confirmed: Boolean = true) : Msg
 }
 
 class Pairing(val url: String, val token: String, val key: ByteArray)
@@ -47,7 +48,7 @@ fun open(payload: String, key: ByteArray): Msg? = runCatching {
         "hello" -> Msg.Hello(j.getString("token"), j.optString("name"))
         "welcome" -> Msg.Welcome(j.getString("name"))
         "reply" -> Msg.Reply(j.getString("id"), j.getString("title"), j.getString("rid"), j.getString("text"), j.getLong("at"))
-        "result" -> Msg.Result(j.getString("rid"), j.getBoolean("ok"), j.optString("reason"))
+        "result" -> Msg.Result(j.getString("rid"), j.getBoolean("ok"), j.optString("reason"), j.optBoolean("confirmed", true))
         else -> null
     }
 }.getOrNull()
@@ -66,7 +67,7 @@ private fun toJson(msg: Msg) = JSONObject().apply {
         is Msg.Hello -> put("type", "hello").put("token", msg.token).put("name", msg.name)
         is Msg.Welcome -> put("type", "welcome").put("name", msg.name)
         is Msg.Reply -> put("type", "reply").put("id", msg.id).put("title", msg.title).put("rid", msg.rid).put("text", msg.text).put("at", msg.at)
-        is Msg.Result -> put("type", "result").put("rid", msg.rid).put("ok", msg.ok).put("reason", msg.reason)
+        is Msg.Result -> put("type", "result").put("rid", msg.rid).put("ok", msg.ok).put("reason", msg.reason).put("confirmed", msg.confirmed)
     }
 }
 
@@ -184,18 +185,22 @@ fun setStatus(list: JSONArray, rid: String, status: String, reason: String = "")
         },
     )
 
-enum class ReplyState { SENDING, NOT_LEFT, WAITING, NO_ANSWER, SENT, FAILED }
+enum class ReplyState { SENDING, NOT_LEFT, WAITING, NO_ANSWER, SENT, UNCONFIRMED, FAILED }
 
 /** A reply whose result never came back may or may not have been delivered, so it is not called failed. */
 fun replyState(status: String, at: Long, now: Long): ReplyState {
     val late = now - at > REPLY_WINDOW + 60_000
     return when (status) {
         "sent" -> ReplyState.SENT
+        "passed" -> ReplyState.UNCONFIRMED
         "failed" -> ReplyState.FAILED
         "server" -> if (late) ReplyState.NO_ANSWER else ReplyState.WAITING
         else -> if (late) ReplyState.NOT_LEFT else ReplyState.SENDING
     }
 }
+
+/** Not while a reply is under way: it may still arrive, and would then be sent twice. */
+fun canResend(status: String) = status == "failed" || status == "passed"
 
 /** List keys for history rows given newest first; a repeated key would crash the list. */
 fun rowKeys(newestFirst: List<JSONObject>): List<String> {

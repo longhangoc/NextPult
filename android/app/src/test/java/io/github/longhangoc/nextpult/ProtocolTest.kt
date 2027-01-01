@@ -329,4 +329,17 @@ class ProtocolTest {
         assertNull(cache.get("k3", "Mai"))
         assertEquals("intentA", cache.get("k2", "Nam"))
     }
+
+    @Test fun anUnconfirmedReplyIsNotCalledSent() {
+        val key = ByteArray(32) { 1 }
+        for (confirmed in listOf(true, false)) {
+            val result = Msg.Result("r", true, "x", confirmed)
+            assertEquals(result, open(seal(result, key), key))
+        }
+        assertEquals(ReplyState.UNCONFIRMED, replyState("passed", 0, 1))
+    }
+
+    @Test fun onlyRepliesThatMayNotHaveArrivedCanBeSentAgain() {
+        assertEquals(listOf("failed", "passed"), listOf("sending", "server", "sent", "failed", "passed").filter(::canResend))
+    }
 }

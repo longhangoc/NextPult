@@ -200,4 +200,8 @@
     <string name="server_needed">Set up your own notification server first</string>
     <string name="cannot_reply">This notification cannot be replied to.</string>
     <string name="call_label">📞 Call</string>
+    <string name="state_unconfirmed">handed to the app, not confirmed</string>
+    <string name="unconfirmed_to">Handed over, not confirmed: %1$s</string>
+    <string name="wake_reply">Light the screen when replying</string>
+    <string name="wake_reply_detail">For a few seconds, so the messaging app can really send</string>
 </resources>
