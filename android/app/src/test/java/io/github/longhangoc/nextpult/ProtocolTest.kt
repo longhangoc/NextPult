@@ -67,4 +67,23 @@ class ProtocolTest {
             assertNull(bad, parseWorkerUrl(bad))
         }
     }
+
+    @Test fun filter() {
+        fun f(pkg: String = "com.zalo", ongoing: Boolean = false, summary: Boolean = false, fp: String = "a", last: String? = null) =
+            shouldForward(pkg, setOf("com.zalo", "io.github.longhangoc.nextpult"), ongoing, summary, fp, last)
+        assertTrue(f())
+        assertTrue(f(fp = "b", last = "a"))
+        assertFalse(f(pkg = "io.github.longhangoc.nextpult"))
+        assertFalse(f(pkg = "com.other"))
+        assertFalse(f(ongoing = true))
+        assertFalse(f(summary = true))
+        assertFalse(f(last = "a"))
+    }
+
+    @Test fun httpOutcome() {
+        assertEquals(Outcome.DONE, outcome(200))
+        for (code in listOf(429, 500, 502, 503)) assertEquals(Outcome.RETRY, outcome(code))
+        assertEquals(Outcome.UNPAIR, outcome(410))
+        for (code in listOf(400, 404)) assertEquals(Outcome.DROP, outcome(code))
+    }
 }

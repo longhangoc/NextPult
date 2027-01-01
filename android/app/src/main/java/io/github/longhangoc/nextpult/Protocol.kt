@@ -68,3 +68,23 @@ fun parseWorkerUrl(s: String): String? = runCatching {
     require(uri.path.orEmpty() in listOf("", "/") && uri.query == null && uri.fragment == null)
     "https://${uri.authority}"
 }.getOrNull()
+
+const val OWN_PACKAGE = "io.github.longhangoc.nextpult"
+
+fun shouldForward(
+    pkg: String,
+    allowed: Set<String>,
+    ongoing: Boolean,
+    groupSummary: Boolean,
+    fingerprint: String,
+    last: String?,
+): Boolean = pkg != OWN_PACKAGE && pkg in allowed && !ongoing && !groupSummary && fingerprint != last
+
+enum class Outcome { DONE, RETRY, UNPAIR, DROP }
+
+fun outcome(status: Int) = when {
+    status == 200 -> Outcome.DONE
+    status == 410 -> Outcome.UNPAIR
+    status == 429 || status >= 500 -> Outcome.RETRY
+    else -> Outcome.DROP
+}
