@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
         private set
     var busy by mutableStateOf(false)
         private set
+    var connected by mutableIntStateOf(0) // bumped after each successful connection
+        private set
     var message by mutableStateOf<String?>(null)
     var question by mutableStateOf<Pair<String, () -> Unit>?>(null)
 
@@ -117,6 +119,7 @@ class MainActivity : ComponentActivity() {
         runCatching { (application as App).initFirebase(JSONObject(config)) }
             .onFailure { message = "Cấu hình máy chủ không hợp lệ: ${it.message}" }
         if (pairing != null) sendHello(this)
+        connected++
         tick++
     }
 

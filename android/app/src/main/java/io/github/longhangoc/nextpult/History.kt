@@ -18,10 +18,12 @@ object History {
     @Synchronized
     private fun write(context: Context, list: JSONArray) {
         val target = file(context)
-        val out = target.startWrite()
-        runCatching { out.write(list.toString().toByteArray()) }
-            .onSuccess { target.finishWrite(out) }
-            .onFailure { target.failWrite(out) }
+        runCatching {
+            val out = target.startWrite() // throws when storage is full
+            runCatching { out.write(list.toString().toByteArray()) }
+                .onSuccess { target.finishWrite(out) }
+                .onFailure { target.failWrite(out) }
+        }
         Store(context).changed()
     }
 

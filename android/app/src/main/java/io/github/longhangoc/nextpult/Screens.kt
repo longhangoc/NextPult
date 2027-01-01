@@ -65,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.security.SecureRandom
+import kotlin.concurrent.thread
 
 @Composable
 private fun Theme(content: @Composable () -> Unit) {
@@ -84,14 +85,28 @@ private fun Theme(content: @Composable () -> Unit) {
 fun Screen(activity: MainActivity, tick: Int) = Theme {
     val role = remember(tick) { activity.store.role }
     var settings by rememberSaveable { mutableStateOf(false) }
-    BackHandler(settings) { settings = false }
+    val inSettings = settings && role == "recv"
+    BackHandler(inSettings) { settings = false }
+
+    // Held here, outside the list, so a new message cannot close the dialog or wipe the draft.
+    var replyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var replyTitle by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
+
+    val historyVersion = remember(tick) { activity.store.prefs.getLong("history", 0) }
+    val entries by produceState(emptyList<JSONObject>(), historyVersion) {
+        value = withContext(Dispatchers.IO) {
+            val list = History.read(activity)
+            (list.length() - 1 downTo 0).map { list.getJSONObject(it) }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (settings) "Cài đặt" else "NextPult") },
+                title = { Text(if (inSettings) "Cài đặt" else "NextPult") },
                 actions = {
-                    if (role == "recv") TextButton({ settings = !settings }) { Text(if (settings) "Xong" else "Cài đặt") }
+                    if (role == "recv") TextButton({ settings = !settings }) { Text(if (inSettings) "Xong" else "Cài đặt") }
                 },
             )
         },
@@ -104,13 +119,38 @@ fun Screen(activity: MainActivity, tick: Int) = Theme {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (role) {
-                    "recv" -> item { Receive(activity, tick, settings) }
+                    "recv" -> item { Receive(activity, tick, inSettings) }
                     "send" -> item { Send(activity, tick) }
                     else -> item { Welcome(activity) }
                 }
-                if (role == "recv" && !settings) history(activity, tick)
+                if (role == "recv" && !inSettings) {
+                    items(entries) { item ->
+                        Entry(activity, tick, item) {
+                            replyId = item.getString("id")
+                            replyTitle = item.optString("title")
+                            draft = ""
+                        }
+                    }
+                }
             }
         }
+    }
+
+    replyId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { replyId = null },
+            title = { Text("Trả lời $replyTitle") },
+            text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton({
+                    val text = draft
+                    val title = replyTitle
+                    thread { sendReply(activity.applicationContext, id, title, text) }
+                    replyId = null
+                }, enabled = draft.isNotBlank()) { Text("Gửi") }
+            },
+            dismissButton = { TextButton({ replyId = null }) { Text("Huỷ") } },
+        )
     }
 
     activity.message?.let {
@@ -167,6 +207,7 @@ private fun Receive(activity: MainActivity, tick: Int, settings: Boolean) {
     val ready = remember(tick) { url != null && FirebaseApp.getApps(activity).isNotEmpty() }
     val paired = remember(tick) { store.peerToken != null }
     var changing by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(activity.connected) { changing = false }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Section { Status(activity, tick) }
         if (!ready || changing) {
@@ -234,17 +275,9 @@ private fun qr(content: String): Bitmap {
     return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.RGB_565)
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.history(activity: MainActivity, tick: Int) {
-    val list = History.read(activity)
-    val newestFirst = (list.length() - 1 downTo 0).map { list.getJSONObject(it) }
-    items(newestFirst) { Entry(activity, tick, it) }
-}
-
 @Composable
-private fun Entry(activity: MainActivity, tick: Int, item: JSONObject) {
+private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: () -> Unit) {
     val mine = item.optBoolean("mine")
-    var replying by rememberSaveable(item.optString("id"), item.optLong("at")) { mutableStateOf(false) }
-    var draft by rememberSaveable(item.optString("id"), item.optLong("at")) { mutableStateOf("") }
     val icon = remember(tick, item.optString("pkg")) {
         History.icon(activity, item.optString("pkg"))?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
     }
@@ -258,11 +291,7 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject) {
             Column(Modifier.weight(1f)) {
                 val time = DateUtils.getRelativeTimeSpanString(item.optLong("at")).toString()
                 val head = if (mine) {
-                    "Bạn · " + when (item.optString("status")) {
-                        "sent" -> "đã gửi"
-                        "failed" -> "không gửi được"
-                        else -> "đang gửi"
-                    }
+                    "Bạn · " + replyState(item.optString("status"), item.optLong("at"), System.currentTimeMillis())
                 } else {
                     item.optString("app")
                 }
@@ -270,25 +299,10 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject) {
                 if (!mine) Text(item.optString("title"), style = MaterialTheme.typography.titleMedium)
                 Text(item.optString("text"))
                 if (!mine && item.optBoolean("canReply") && activity.store.peerToken != null) {
-                    TextButton({ replying = true }, Modifier.align(Alignment.End)) { Text("Trả lời") }
+                    TextButton(onReply, Modifier.align(Alignment.End)) { Text("Trả lời") }
                 }
             }
         }
-    }
-    if (replying) {
-        AlertDialog(
-            onDismissRequest = { replying = false },
-            title = { Text("Trả lời ${item.optString("title")}") },
-            text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton({
-                    sendReply(activity, item.getString("id"), draft)
-                    draft = ""
-                    replying = false
-                }, enabled = draft.isNotBlank()) { Text("Gửi") }
-            },
-            dismissButton = { TextButton({ replying = false }) { Text("Huỷ") } },
-        )
     }
 }
 

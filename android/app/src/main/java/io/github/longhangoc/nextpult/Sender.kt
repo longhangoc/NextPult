@@ -129,6 +129,8 @@ private fun deliver(context: Context, store: Store, reply: Msg.Reply): Boolean {
     // Only apps the user chose to forward can be replied to.
     val sbn = Listener.instance?.activeNotifications
         ?.firstOrNull { it.key == reply.id && it.packageName in store.allowedApps } ?: return false
+    // Some apps reuse one notification for different chats: never answer a different person.
+    if (sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty() != reply.title) return false
     val action = replyAction(sbn.notification) ?: return false
     val inputs = action.remoteInputs.filter { it.allowFreeFormInput }.toTypedArray()
     val results = Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, reply.text) } }
@@ -173,10 +175,8 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
         return when (outcome(status)) {
             Outcome.DONE -> {
                 inputData.getString("icon")?.let { store.sentIcons += it }
-                if (inputData.getBoolean("note", false)) {
-                    store.error(null)
-                    store.event("Gửi")
-                }
+                store.error(null)
+                if (inputData.getBoolean("note", false)) store.event("Gửi")
                 Result.success()
             }
             Outcome.RETRY -> {
@@ -204,7 +204,7 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
     }
 
     private fun fail(store: Store): Result {
-        inputData.getString("rid")?.let { History.status(applicationContext, it, "failed") }
+        inputData.getString("rid")?.let { replyFailed(applicationContext, it) }
         return Result.failure()
     }
 

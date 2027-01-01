@@ -42,7 +42,10 @@ class App : Application() {
 const val REPLY_KEY = "reply"
 
 /** [replyTo] adds an inline reply button for that source notification. */
-fun Context.show(tag: String, title: String, text: String, app: String? = null, pkg: String? = null, replyTo: String? = null) {
+fun Context.show(
+    tag: String, title: String, text: String, app: String? = null, pkg: String? = null,
+    replyTo: String? = null, quiet: Boolean = false,
+) {
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel("mirror", "Thông báo nhận", NotificationManager.IMPORTANCE_HIGH))
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -54,6 +57,7 @@ fun Context.show(tag: String, title: String, text: String, app: String? = null, 
         .setSubText(app)
         .setContentIntent(open)
         .setAutoCancel(true)
+        .setOnlyAlertOnce(quiet)
     pkg?.let { History.icon(this, it) }?.takeIf { it.exists() }?.let { builder.setLargeIcon(BitmapFactory.decodeFile(it.path)) }
     // Below Android 12 a notification action cannot require unlocking, so replying happens in the app.
     if (replyTo != null && Build.VERSION.SDK_INT >= 31) {

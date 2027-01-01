@@ -15,7 +15,7 @@ class ProtocolTest {
     private val note = Msg.Note("0|pkg|1", "com.zing.zalo", "Zalo", "Mẹ", "Ăn cơm chưa 🍚", true)
 
     @Test fun everyMessageRoundTrips() {
-        val all = listOf(note, Msg.Icon("a.b", "AAAA"), Msg.Hello("tok:en"), Msg.Reply("id", "r1", "dạ rồi", 5L), Msg.Result("r1", false))
+        val all = listOf(note, Msg.Icon("a.b", "AAAA"), Msg.Hello("tok:en"), Msg.Reply("id", "Mẹ", "r1", "dạ rồi", 5L), Msg.Result("r1", false))
         for (m in all) assertEquals(m, open(seal(m, key), key))
         assertNotEquals(seal(note, key), seal(note, key))
     }
@@ -28,7 +28,7 @@ class ProtocolTest {
     @Test fun longVietnameseAndEmoji() {
         val long = "ế😀\"\n".repeat(2000)
         val big = listOf(
-            note.copy(text = long), Msg.Note(long, long, long, long, long, true), Msg.Reply("id", "r", long, 1L),
+            note.copy(text = long), Msg.Note(long, long, long, long, long, true), Msg.Reply("id", "Mẹ", "r", long, 1L),
         )
         for (m in big) {
             val payload = seal(m, key)
@@ -113,7 +113,7 @@ class ProtocolTest {
 
     @Test fun staleOrRepeatedReplyIsIgnored() {
         val now = 1_000_000_000L
-        val reply = Msg.Reply("id", "r1", "ok", now - 1000)
+        val reply = Msg.Reply("id", "An", "r1", "ok", now - 1000)
         assertTrue(acceptReply(reply, now, emptySet()))
         assertFalse(acceptReply(reply, now, setOf("r1")))
         assertFalse(acceptReply(reply.copy(at = now - 11 * 60_000), now, emptySet()))
@@ -136,5 +136,13 @@ class ProtocolTest {
         list = addEntry(list, replyEntry(note.id, "r1", "dạ", 6), 3)
         list = setStatus(list, "r1", "sent")
         assertEquals("sent", list.getJSONObject(2).getString("status"))
+    }
+
+    @Test fun replyWithoutAnswerStopsSayingSending() {
+        val now = 100_000_000L
+        assertEquals("đang gửi", replyState("sending", now - 60_000, now))
+        assertEquals("chưa xác nhận", replyState("sending", now - 12 * 60_000, now))
+        assertEquals("đã gửi", replyState("sent", 0, now))
+        assertEquals("không gửi được", replyState("failed", 0, now))
     }
 }
