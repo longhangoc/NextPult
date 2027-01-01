@@ -1,6 +1,8 @@
 package io.github.longhangoc.nextpult
 
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
@@ -14,8 +16,10 @@ import android.service.notification.StatusBarNotification
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -147,7 +151,9 @@ fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, 
         "payload" to seal(msg, target.key), "pair" to pairId(target), "at" to System.currentTimeMillis(),
         "icon" to iconMark, "rid" to rid, "note" to (msg is Msg.Note),
     )
+    // Ordinary jobs wait out Doze until the screen comes on; expedited ones run at once.
     val request = OneTimeWorkRequestBuilder<SendWorker>()
+        .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         .setInputData(data)
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
@@ -156,6 +162,17 @@ fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, 
 }
 
 class SendWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    // Android 11 and older run expedited work as a foreground service, which must show something.
+    override fun getForegroundInfo(): ForegroundInfo {
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("sending", "Đang gửi", NotificationManager.IMPORTANCE_LOW))
+        val notification = Notification.Builder(applicationContext, "sending")
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle("NextPult đang gửi")
+            .build()
+        return ForegroundInfo(1, notification)
+    }
+
     override fun doWork(): Result {
         val store = Store(applicationContext)
         val pairing = store.target() ?: return fail(store)
