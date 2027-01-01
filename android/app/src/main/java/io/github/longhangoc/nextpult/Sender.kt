@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.work.BackoffPolicy
@@ -119,13 +120,38 @@ fun handleReply(context: Context, reply: Msg.Reply) {
     val seen = recent.map { it.substringBefore(' ') }.toSet()
     if (reply.rid in seen) return
     store.seenReplies = recent + "${reply.rid} $now"
+    // Keeps the phone awake long enough for the messaging app to send, even with the screen off.
+    context.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nextpult:reply")
+        .acquire(30_000)
     val problem = if (!acceptReply(reply, now, seen)) {
         "câu trả lời đã quá cũ"
     } else {
         runCatching { deliver(context, store, reply) }.getOrElse { "app gốc từ chối (${it.javaClass.simpleName})" }
     }
     if (problem == null) store.event("Đã trả lời") else store.error("Không trả lời được: $problem")
+    showReplied(context, reply, problem)
     sendNow(context, "result:${reply.rid}", Msg.Result(reply.rid, problem == null, problem.orEmpty()))
+}
+
+/**
+ * Tells the owner what was sent in their name. It also matters for delivery: FCM lowers the
+ * priority of an app whose high-priority messages never show anything.
+ */
+private fun showReplied(context: Context, reply: Msg.Reply, problem: String?) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(NotificationChannel("replied", "Đã trả lời hộ", NotificationManager.IMPORTANCE_LOW))
+    val title = if (problem == null) "Đã trả lời ${reply.title}" else "Không trả lời được ${reply.title}"
+    manager.notify(
+        reply.rid, 0,
+        Notification.Builder(context, "replied")
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(problem ?: reply.text)
+            .setGroup(reply.rid)
+            .setTimeoutAfter(10 * 60_000L)
+            .build(),
+    )
 }
 
 /** Returns why the reply could not be delivered, or null once it was. */
