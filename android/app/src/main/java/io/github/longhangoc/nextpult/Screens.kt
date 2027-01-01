@@ -142,7 +142,8 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
     val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        // Without its large title (the chat page) the behaviour would swallow the list's scrolling.
+        modifier = if (page == Page.CHAT) Modifier else Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             val navigation: @Composable () -> Unit = {
                 if (page != Page.HOME) {
