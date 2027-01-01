@@ -60,6 +60,7 @@ fun Context.show(
         .setContentIntent(open)
         .setAutoCancel(true)
         .setOnlyAlertOnce(quiet)
+        .setGroup(tag) // its own group, so Android does not bundle ours together
     if (chat) {
         // Continue the conversation already on screen; once dismissed it starts over.
         val shown = manager.activeNotifications.firstOrNull { it.tag == tag }?.notification
@@ -85,8 +86,8 @@ fun Context.show(
     // No unlock required, by the owner's choice: whoever holds this phone can reply.
     if (replyTo != null) {
         val intent = Intent(this, ReplyReceiver::class.java)
-            .setData(Uri.fromParts("nextpult-reply", replyTo, null))
-            .putExtra("id", replyTo).putExtra("pkg", pkg).putExtra("app", app).putExtra("title", title)
+            .setData(Uri.fromParts("nextpult-reply", tag, null))
+            .putExtra("id", replyTo).putExtra("tag", tag).putExtra("pkg", pkg).putExtra("app", app).putExtra("title", title)
         val pending = PendingIntent.getBroadcast(
             this, 0, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
