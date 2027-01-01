@@ -82,8 +82,8 @@ fun Context.show(
         builder.setStyle(Notification.BigTextStyle().bigText(text))
     }
     pkg?.let { History.icon(this, it) }?.takeIf { it.exists() }?.let { builder.setLargeIcon(BitmapFactory.decodeFile(it.path)) }
-    // Below Android 12 a notification action cannot require unlocking, so replying happens in the app.
-    if (replyTo != null && Build.VERSION.SDK_INT >= 31) {
+    // No unlock required, by the owner's choice: whoever holds this phone can reply.
+    if (replyTo != null) {
         val intent = Intent(this, ReplyReceiver::class.java)
             .setData(Uri.fromParts("nextpult-reply", replyTo, null))
             .putExtra("id", replyTo).putExtra("pkg", pkg).putExtra("app", app).putExtra("title", title)
@@ -93,7 +93,6 @@ fun Context.show(
         builder.addAction(
             Notification.Action.Builder(null, "Trả lời", pending)
                 .addRemoteInput(RemoteInput.Builder(REPLY_KEY).setLabel("Nhập câu trả lời").build())
-                .setAuthenticationRequired(true)
                 .build(),
         )
     }

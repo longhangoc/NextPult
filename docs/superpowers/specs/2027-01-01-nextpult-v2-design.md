@@ -21,7 +21,7 @@ Máy nhận bỏ qua `reply`, máy gửi chỉ nhận `reply`.
 - A cũng lấy `/config` và khởi tạo Firebase để nhận được tin.
 - A điền câu trả lời vào action có `RemoteInput` của thông báo còn đang hiện.
 - A bỏ qua `rid` đã xử lý và trả lời cũ hơn 10 phút.
-- Nút trả lời trên thông báo của B đòi mở khoá (Android 12+); máy cũ hơn trả lời trong app.
+- Trả lời trên thông báo không đòi mở khoá (chủ dự án chọn): ai cầm máy nhận cũng trả lời được.
 
 ## Lịch sử (chỉ trên B)
 500 mục mới nhất trong bộ nhớ riêng của app, loại khỏi sao lưu, có nút xoá.
