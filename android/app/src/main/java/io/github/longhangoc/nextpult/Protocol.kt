@@ -225,3 +225,6 @@ fun isNewer(tag: String, current: String): Boolean {
     }
     return false
 }
+
+/** Whole percent downloaded, or null when the total size is unknown. */
+fun percent(done: Long, total: Long): Int? = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else null

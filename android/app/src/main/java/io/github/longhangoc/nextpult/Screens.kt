@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -189,6 +190,8 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
         )
     }
 
+    UpdatePopup(activity)
+
     activity.message?.let {
         AlertDialog(
             onDismissRequest = { activity.message = null },
@@ -206,6 +209,44 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
             dismissButton = { TextButton({ activity.question = null }) { Text("Huỷ") } },
         )
     }
+}
+
+@Composable
+private fun UpdatePopup(activity: MainActivity) {
+    val release = Updater.available ?: return
+    val downloading = Updater.downloading
+    val failure = Updater.failure
+    val close = {
+        Updater.available = null
+        Updater.failure = null
+    }
+    AlertDialog(
+        onDismissRequest = { if (!downloading) close() },
+        icon = { Icon(Icons.Filled.Refresh, null) },
+        title = { Text(if (downloading) "Đang tải ${release.version}" else "Có phiên bản mới") },
+        text = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (downloading) {
+                    val progress = Updater.progress
+                    if (progress == null) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
+                        Text("$progress%", Modifier.align(Alignment.End))
+                    }
+                } else {
+                    Text("NextPult ${release.version} đã sẵn sàng để cài đặt.")
+                    failure?.let { Text("Không tải được: $it", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        },
+        confirmButton = {
+            if (!downloading) {
+                TextButton({ Updater.download(activity, release) }) { Text(if (failure == null) "Cập nhật" else "Thử lại") }
+            }
+        },
+        dismissButton = { if (!downloading) TextButton(close) { Text("Để sau") } },
+    )
 }
 
 @Composable

@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleLink(intent)
             if (store.role == "send") sendHello(this)
+            checkForUpdateQuietly(this)
         }
         askNotificationPermission()
     }

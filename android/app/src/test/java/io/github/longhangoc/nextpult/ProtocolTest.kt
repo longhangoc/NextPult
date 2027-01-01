@@ -176,4 +176,13 @@ class ProtocolTest {
             assertNull(bad, parseRelease(bad))
         }
     }
+
+    @Test fun downloadPercentNeedsAKnownSize() {
+        assertEquals(0, percent(0, 200))
+        assertEquals(50, percent(100, 200))
+        assertEquals(100, percent(300, 200))
+        assertEquals(99, percent(2_999_999_999, 3_000_000_000))
+        assertNull(percent(100, -1)) // the server did not say how big the file is
+        assertNull(percent(100, 0))
+    }
 }
