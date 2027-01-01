@@ -14,7 +14,6 @@
     <string name="bad_address">Địa chỉ phải có dạng https://...</string>
     <string name="battery_left">Còn %1$d%%.</string>
     <string name="battery_low">%1$s sắp hết pin</string>
-    <string name="call_tag"> · 📞 cuộc gọi</string>
     <string name="cancel">Huỷ</string>
     <string name="change_role">Đổi vai trò</string>
     <string name="change_server">Đổi máy chủ</string>
@@ -112,7 +111,6 @@
     <string name="reply_failed">Không gửi được câu trả lời</string>
     <string name="reply_hint">Nhập câu trả lời</string>
     <string name="reply_old">câu trả lời đã quá cũ</string>
-    <string name="reply_to">Trả lời %1$s</string>
     <string name="resend">Gửi lại</string>
     <string name="retry">Thử lại</string>
     <string name="role_recv">Nhận thông báo</string>
@@ -199,4 +197,6 @@
     <string name="guide_connect">Kết nối app</string>
     <string name="guide_connect_text">Mở địa chỉ Worker của bạn (đuôi workers.dev). Quét mã QR trên trang đó từ một màn hình khác, hoặc gõ địa chỉ vào ô dưới.\n\nKết nối được rồi thì xoá file khoá trong thư mục Tải xuống.</string>
     <string name="server_needed">Bạn cần tự tạo máy chủ thông báo trước</string>
+    <string name="cannot_reply">Thông báo này không trả lời được.</string>
+    <string name="call_label">📞 Cuộc gọi</string>
 </resources>

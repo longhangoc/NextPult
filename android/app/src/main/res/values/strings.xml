@@ -15,7 +15,6 @@
     <string name="bad_address">The address must look like https://...</string>
     <string name="battery_left">%1$d%% left.</string>
     <string name="battery_low">%1$s is running out of battery</string>
-    <string name="call_tag"> · 📞 call</string>
     <string name="cancel">Cancel</string>
     <string name="change_role">Change role</string>
     <string name="change_server">Change server</string>
@@ -113,7 +112,6 @@
     <string name="reply_failed">Reply not sent</string>
     <string name="reply_hint">Type your reply</string>
     <string name="reply_old">the reply is too old</string>
-    <string name="reply_to">Reply to %1$s</string>
     <string name="resend">Send again</string>
     <string name="retry">Try again</string>
     <string name="role_recv">Receive notifications</string>
@@ -200,4 +198,6 @@
     <string name="guide_connect">Connect the app</string>
     <string name="guide_connect_text">Open your Worker address (it ends in workers.dev). Scan the QR code shown there from another screen, or type the address below.\n\nWhen it connects, delete the key file from Downloads.</string>
     <string name="server_needed">Set up your own notification server first</string>
+    <string name="cannot_reply">This notification cannot be replied to.</string>
+    <string name="call_label">📞 Call</string>
 </resources>

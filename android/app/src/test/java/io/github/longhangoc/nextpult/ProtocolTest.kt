@@ -288,4 +288,28 @@ class ProtocolTest {
         assertEquals(FileProblem.NO_APP, problem(SetupFile.SERVICES, services(pkg = "com.other")))
         assertEquals(FileProblem.OTHER_PROJECT, problem(SetupFile.ACCOUNT, account("p2"), "p1"))
     }
+
+    @Test fun groupsHistoryIntoConversationsNewestFirst() {
+        fun row(id: String, title: String, text: String, at: Long, canReply: Boolean = true) =
+            entry(Msg.Note(id, "p.msg", "Messenger", title, text, canReply), at)
+        val rows = listOf(
+            replyEntry("k1", "r2", "old style", 50), // from before replies kept their title
+            row("k2", "Nam", "hi", 40, canReply = false),
+            replyEntry("k1", "r1", "dạ", 30, "Lan"),
+            row("k1", "Lan", "ăn chưa", 20),
+            row("k1", "Lan", "ê", 10),
+        )
+        val chats = conversations(rows)
+        assertEquals(listOf("Lan", "Nam"), chats.map { it.title })
+        assertEquals(listOf("old style", "dạ", "ăn chưa", "ê"), chats[0].rows.map { it.getString("text") })
+        assertEquals("ăn chưa", chats[0].replyTo!!.getString("text"))
+        assertNull(chats[1].replyTo)
+        assertEquals("Messenger", chats[1].app)
+    }
+
+    @Test fun repliesWhoseMessageIsGoneStillShow() {
+        val chats = conversations(listOf(replyEntry("k9", "r9", "alo", 5, "Mai")))
+        assertEquals("Mai", chats.single().title)
+        assertNull(chats.single().replyTo)
+    }
 }

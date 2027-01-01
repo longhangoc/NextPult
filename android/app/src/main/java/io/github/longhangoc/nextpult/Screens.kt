@@ -1,7 +1,8 @@
 package io.github.longhangoc.nextpult
 
 import android.app.NotificationManager
-import android.content.Context
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -40,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.text.format.DateUtils
@@ -64,7 +64,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -75,28 +74,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MediumTopAppBar
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -119,11 +110,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.security.SecureRandom
-import kotlin.concurrent.thread
 
 enum class Page(val title: Int, val depth: Int) {
     HOME(R.string.app_name, 0), SETTINGS(R.string.settings, 1), APP(R.string.app_settings, 2),
-    ABOUT(R.string.about, 2), LIBRARIES(R.string.libraries, 2), GUIDE(R.string.guide, 1)
+    ABOUT(R.string.about, 2), LIBRARIES(R.string.libraries, 2), GUIDE(R.string.guide, 1), CHAT(R.string.app_name, 1)
 }
 
 /** [tick] changes whenever something in [MainActivity.store] may have changed. */
@@ -136,19 +126,17 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
     }
     BackHandler(page != Page.HOME) { back() }
 
-    // Held here, outside the list, so a new message cannot close the dialog or wipe the draft.
-    var replyId by rememberSaveable { mutableStateOf<String?>(null) }
-    var replyTitle by rememberSaveable { mutableStateOf("") }
-    var draft by rememberSaveable { mutableStateOf("") }
+    var chatKey by rememberSaveable { mutableStateOf("") }
 
     val historyVersion = remember(tick) { activity.store.prefs.getLong("history", 0) }
-    val entries by produceState(emptyList<Pair<String, JSONObject>>(), historyVersion) {
+    val rows by produceState(emptyList<JSONObject>(), historyVersion) {
         value = withContext(Dispatchers.IO) {
             val list = History.read(activity)
-            val rows = (list.length() - 1 downTo 0).map { list.getJSONObject(it) }
-            rowKeys(rows).zip(rows)
+            (list.length() - 1 downTo 0).map { list.getJSONObject(it) }
         }
     }
+    val chats = remember(rows) { conversations(rows) }
+    val chat = chats.firstOrNull { it.key == chatKey }
 
     // The large title folds away while scrolling; each page starts unfolded.
     val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
@@ -156,16 +144,28 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            MediumTopAppBar(
+            val navigation: @Composable () -> Unit = {
+                if (page != Page.HOME) {
+                    IconButton({ back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                }
+            }
+            // A conversation gets a compact bar: the screen belongs to the messages.
+            if (page == Page.CHAT) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(chat?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(chat?.app.orEmpty(), style = MaterialTheme.typography.labelMedium)
+                        }
+                    },
+                    navigationIcon = navigation,
+                )
+            } else MediumTopAppBar(
                 scrollBehavior = scroll,
                 title = {
                     AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") { Text(stringResource(it)) }
                 },
-                navigationIcon = {
-                    if (page != Page.HOME) {
-                        IconButton({ back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                    }
-                },
+                navigationIcon = navigation,
                 actions = {
                     if (page == Page.HOME) {
                         IconButton({ page = Page.SETTINGS }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
@@ -174,7 +174,8 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        // imePadding lifts the reply box above the keyboard.
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             if (activity.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             AnimatedContent(
                 page,
@@ -187,11 +188,11 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
                 label = "page",
             ) { shown ->
                 when (shown) {
-                    Page.HOME -> Home(activity, tick, entries, { page = Page.GUIDE }) { item ->
-                        replyId = item.getString("id")
-                        replyTitle = item.optString("title")
-                        draft = ""
+                    Page.HOME -> Home(activity, tick, rows, { page = Page.GUIDE }) {
+                        chatKey = it
+                        page = Page.CHAT
                     }
+                    Page.CHAT -> Chat(activity, tick, chat)
                     Page.SETTINGS -> SettingsMenu(activity) { page = it }
                     Page.APP -> AppSettings(activity, tick)
                     Page.ABOUT -> About(activity)
@@ -200,24 +201,6 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
                 }
             }
         }
-    }
-
-    replyId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { replyId = null },
-            icon = { Icon(Icons.AutoMirrored.Filled.Send, null) },
-            title = { Text(stringResource(R.string.reply_to, replyTitle), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = { OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) },
-            confirmButton = {
-                TextButton({
-                    val text = draft
-                    val title = replyTitle
-                    thread { sendReply(activity.applicationContext, id, title, text) }
-                    replyId = null
-                }, enabled = draft.isNotBlank()) { Text(stringResource(R.string.send)) }
-            },
-            dismissButton = { TextButton({ replyId = null }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 
     UpdatePopup(activity)
@@ -280,26 +263,21 @@ private fun UpdatePopup(activity: MainActivity) {
 }
 
 @Composable
-private fun Home(
-    activity: MainActivity,
-    tick: Int,
-    entries: List<Pair<String, JSONObject>>,
-    onGuide: () -> Unit,
-    onReply: (JSONObject) -> Unit,
-) {
+private fun Home(activity: MainActivity, tick: Int, rows: List<JSONObject>, onGuide: () -> Unit, open: (String) -> Unit) {
     val role = remember(tick) { activity.store.role }
     var query by rememberSaveable { mutableStateOf("") }
     var app by rememberSaveable { mutableStateOf<String?>(null) }
-    val apps = remember(entries) { entries.map { it.second.optString("app") }.filter { it.isNotEmpty() }.distinct() }
+    val apps = remember(rows) { rows.map { it.optString("app") }.filter { it.isNotEmpty() }.distinct() }
     if (app != null && app !in apps) app = null
-    val shown = remember(entries, query, app) {
-        val keep = searchHistory(entries.map { it.second }, query, app).toHashSet()
-        entries.filter { it.second in keep }
+    val shown = remember(rows, query, app) {
+        // A conversation is listed when any of its messages matches.
+        val found = searchHistory(rows, query, app).toHashSet()
+        conversations(rows).filter { chat -> chat.rows.any { it in found } }
     }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (role) {
             "recv" -> item(key = "receive") { Receive(activity, tick, onGuide) }
@@ -307,69 +285,16 @@ private fun Home(
             else -> item(key = "welcome") { Welcome(activity) }
         }
         if (role == "recv") {
-            if (entries.isNotEmpty()) {
+            if (rows.isNotEmpty()) {
                 item(key = "search") { Search(query, { query = it }, apps, app) { app = it } }
             }
             if (shown.isEmpty()) {
-                item(key = "empty") { Empty(stringResource(if (entries.isEmpty()) R.string.no_notifications else R.string.nothing_found)) }
+                item(key = "empty") { Empty(stringResource(if (rows.isEmpty()) R.string.no_notifications else R.string.nothing_found)) }
             }
-            var day = ""
-            shown.forEach { (rowKey, item) ->
-                val label = dayLabel(activity, item.optLong("at"))
-                if (label != day) {
-                    day = label
-                    item(key = "day:$rowKey") { DayHeader(label, Modifier.animateItem()) }
-                }
-                item(key = rowKey) {
-                    Box(Modifier.animateItem()) { Entry(activity, tick, item) { onReply(item) } }
-                }
+            items(shown, key = { it.key }) { chat ->
+                ConversationRow(activity, tick, chat, Modifier.animateItem()) { open(chat.key) }
             }
         }
-    }
-}
-
-private fun dayLabel(context: Context, at: Long) = when {
-    DateUtils.isToday(at) -> context.getString(R.string.today)
-    DateUtils.isToday(at + DateUtils.DAY_IN_MILLIS) -> context.getString(R.string.yesterday)
-    else -> SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(at))
-}
-
-@Composable
-private fun DayHeader(label: String, modifier: Modifier) {
-    Box(modifier.fillMaxWidth(), Alignment.Center) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Text(label, Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-@Composable
-private fun Search(query: String, onQuery: (String) -> Unit, apps: List<String>, app: String?, onApp: (String?) -> Unit) {
-    Column {
-        TextField(
-            query, onQuery, Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(Icons.Filled.Clear, stringResource(R.string.clear_search)) }
-            },
-            singleLine = true,
-            shape = CircleShape,
-            colors = TextFieldDefaults.colors(focusedIndicatorColor = Transparent, unfocusedIndicatorColor = Transparent),
-        )
-        if (apps.size > 1) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(apps) { name -> FilterChip(app == name, { onApp(if (app == name) null else name) }, { Text(name) }) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Empty(text: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Filled.Notifications, null, Modifier.size(64.dp), MaterialTheme.colorScheme.outlineVariant)
-        Text(text, color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -566,76 +491,6 @@ private fun qr(content: String): Bitmap {
     val bits = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8"))
     val pixels = IntArray(size * size) { if (bits.get(it % size, it / size)) Color.BLACK else Color.WHITE }
     return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.RGB_565)
-}
-
-@Composable
-private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: () -> Unit) {
-    val mine = item.optBoolean("mine")
-    val icon = remember(tick, item.optString("pkg")) {
-        History.icon(activity, item.optString("pkg"))?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-    }
-    val colors = if (mine) CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors()
-    // Chat bubbles: the pointed corner tells who spoke.
-    val shape = if (mine) RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp) else RoundedCornerShape(6.dp, 22.dp, 22.dp, 22.dp)
-    Card(Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp).animateContentSize(), shape, colors) {
-        Row(Modifier.padding(12.dp)) {
-            if (!mine) {
-                if (icon != null) {
-                    Image(icon.asImageBitmap(), null, Modifier.size(40.dp).clip(CircleShape))
-                } else {
-                    Icon(Icons.Filled.Notifications, null, Modifier.size(40.dp), MaterialTheme.colorScheme.primary)
-                }
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                val time = DateUtils.getRelativeTimeSpanString(item.optLong("at")).toString()
-                val head = if (mine) {
-                    val state = when (replyState(item.optString("status"), item.optLong("at"), System.currentTimeMillis())) {
-                        ReplyState.SENDING -> R.string.state_sending
-                        ReplyState.NOT_LEFT -> R.string.state_not_left
-                        ReplyState.WAITING -> R.string.state_waiting
-                        ReplyState.NO_ANSWER -> R.string.state_no_answer
-                        ReplyState.SENT -> R.string.state_sent
-                        ReplyState.FAILED -> R.string.state_failed
-                    }
-                    stringResource(R.string.you) + " · " + stringResource(state)
-                } else {
-                    item.optString("app") + if (item.optBoolean("call")) stringResource(R.string.call_tag) else ""
-                }
-                Text("$head · $time", style = MaterialTheme.typography.labelMedium)
-                if (!mine) Text(item.optString("title"), style = MaterialTheme.typography.titleMedium)
-                Text(item.optString("text"))
-                item.optString("reason").takeIf { it.isNotEmpty() }?.let {
-                    val failed = item.optString("status") == "failed"
-                    Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline)
-                }
-                val code = remember(item) { if (mine) null else otpCode(item.optString("title"), item.optString("text")) }
-                if (code != null) {
-                    FilledTonalButton({ activity.copySecret(code) }, Modifier.align(Alignment.End)) {
-                        Text(stringResource(R.string.copy_code, code))
-                    }
-                }
-                // Only a definite failure: anything else may still arrive, and would then be sent twice.
-                if (mine && item.optString("status") == "failed" && item.optString("title").isNotEmpty()) {
-                    TextButton({
-                        val context = activity.applicationContext
-                        thread { sendReply(context, item.optString("id"), item.optString("title"), item.optString("text")) }
-                    }, Modifier.align(Alignment.End)) {
-                        Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.resend))
-                    }
-                }
-                if (!mine && item.optBoolean("canReply") && activity.store.peerToken != null) {
-                    FilledTonalButton(onReply, Modifier.align(Alignment.End)) {
-                        Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.reply))
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable

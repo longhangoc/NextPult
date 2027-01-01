@@ -315,3 +315,30 @@ fun checkSetupFile(kind: SetupFile, text: String, otherProject: String?): FileCh
         FileCheck.Ok(json.toString(), project)
     }
 }.getOrElse { FileCheck.Bad(FileProblem.WRONG_FILE) }
+
+/** One person (or group) in one app; [rows] are newest first and include the owner's replies. */
+class Conversation(val key: String, val rows: List<JSONObject>) {
+    private val latest = rows.firstOrNull { !it.optBoolean("mine") }
+    val title: String = (latest ?: rows.first()).optString("title")
+    val app: String = latest?.optString("app").orEmpty()
+    val pkg: String = latest?.optString("pkg").orEmpty()
+    /** The message a new reply answers, or null when none offers it. */
+    val replyTo: JSONObject? = latest?.takeIf { it.optBoolean("canReply") }
+}
+
+fun conversations(newestFirst: List<JSONObject>): List<Conversation> {
+    fun key(pkg: String, title: String) = "$pkg\n$title"
+    val received = newestFirst.filterNot { it.optBoolean("mine") }
+    return newestFirst.groupBy { row ->
+        if (!row.optBoolean("mine")) {
+            key(row.optString("pkg"), row.optString("title"))
+        } else {
+            // A reply only knows the notification it answered, and since 0.18 its title.
+            val title = row.optString("title")
+            val answered = received.firstOrNull {
+                it.optString("id") == row.optString("id") && (title.isEmpty() || it.optString("title") == title)
+            }
+            key(answered?.optString("pkg").orEmpty(), answered?.optString("title") ?: title)
+        }
+    }.map { (key, rows) -> Conversation(key, rows) } // groupBy keeps first-seen order: newest first
+}
