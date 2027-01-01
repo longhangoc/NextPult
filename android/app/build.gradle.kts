@@ -1,0 +1,24 @@
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "io.github.longhangoc.nextpult"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "io.github.longhangoc.nextpult"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
+}
