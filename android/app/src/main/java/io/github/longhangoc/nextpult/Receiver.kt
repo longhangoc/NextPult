@@ -1,5 +1,6 @@
 package io.github.longhangoc.nextpult
 
+import android.app.NotificationManager
 import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -30,9 +31,10 @@ class Receiver : FirebaseMessagingService() {
             }
             return
         }
+        store.senderSeen = System.currentTimeMillis()
         when (msg) {
             is Msg.Note -> {
-                show(
+                if (msg.call) showCall("${msg.id}#call", msg.title, msg.text, msg.app, msg.pkg) else show(
                     "${msg.id}#${System.currentTimeMillis()}", // one notification per message
                     msg.title, msg.text, msg.app, msg.pkg,
                     replyTo = msg.id.takeIf { msg.canReply && store.peerToken != null }, chat = msg.canReply,
@@ -41,6 +43,12 @@ class Receiver : FirebaseMessagingService() {
                 store.error(null)
                 store.event("Nhận")
             }
+            // shortcut: shows nothing; if FCM ever lowers our priority, repost the status here.
+            is Msg.Gone -> {
+                val manager = getSystemService(NotificationManager::class.java)
+                goneTags(manager.activeNotifications.mapNotNull { it.tag }, msg.id).forEach { manager.cancel(it, 0) }
+            }
+            is Msg.Ping -> onPing(this, msg)
             is Msg.Icon -> History.icon(this, msg.pkg)?.let { file ->
                 runCatching { file.writeBytes(Base64.getDecoder().decode(msg.data)) }
                 store.changed()
@@ -63,7 +71,7 @@ class Receiver : FirebaseMessagingService() {
 /** Queues a reply from the receiving phone and records it in the history. */
 fun sendReply(context: Context, id: String, title: String, text: String) {
     val reply = Msg.Reply(id, title, UUID.randomUUID().toString(), text, System.currentTimeMillis())
-    History.add(context, replyEntry(id, reply.rid, text, reply.at))
+    History.add(context, replyEntry(id, reply.rid, text, reply.at, title))
     // A reply is never cut short: better to fail than to send half a sentence.
     if (Store(context).target() == null || !fits(reply)) {
         replyFailed(context, reply.rid)

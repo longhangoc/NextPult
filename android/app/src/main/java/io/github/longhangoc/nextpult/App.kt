@@ -9,6 +9,8 @@ import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import com.google.firebase.FirebaseApp
@@ -101,4 +103,32 @@ fun Context.show(
     val active = manager.activeNotifications.map { (it.tag ?: "") to it.postTime }
     toCancel(active, tag, 40).forEach { manager.cancel(it, 0) }
     manager.notify(tag, 0, builder.build())
+}
+
+/** Rings like a call until the sender's notification goes away, at most 45 seconds. */
+fun Context.showCall(tag: String, title: String, text: String, app: String, pkg: String) {
+    val manager = getSystemService(NotificationManager::class.java)
+    val channel = NotificationChannel("calls", "Cuộc gọi đến", NotificationManager.IMPORTANCE_HIGH)
+    channel.setSound(
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build(),
+    )
+    channel.enableVibration(true)
+    channel.vibrationPattern = longArrayOf(0, 800, 600, 800, 600, 800)
+    manager.createNotificationChannel(channel)
+    val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    val builder = Notification.Builder(this, "calls")
+        .setSmallIcon(R.drawable.ic_stat)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setSubText(app)
+        .setContentIntent(open)
+        .setAutoCancel(true)
+        .setCategory(Notification.CATEGORY_CALL)
+        .setGroup(tag)
+        .setTimeoutAfter(45_000)
+    History.icon(this, pkg)?.takeIf { it.exists() }?.let { builder.setLargeIcon(BitmapFactory.decodeFile(it.path)) }
+    val notification = builder.build()
+    notification.flags = notification.flags or Notification.FLAG_INSISTENT // keep ringing
+    manager.notify(tag, 0, notification)
 }

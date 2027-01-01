@@ -29,11 +29,18 @@ class Store(context: Context) {
             if (v == null) {
                 peerToken = null
                 peerName = null
+                prefs.edit().remove("senderSeen").remove("senderBattery").apply()
             }
         }
     var peerName: String? // the other phone, once it has answered
         get() = string("peerName")
         set(v) = put("peerName", v)
+    var senderSeen: Long // when the receiver last heard from the sender
+        get() = prefs.getLong("senderSeen", 0)
+        set(v) = prefs.edit().putLong("senderSeen", v).apply()
+    var senderBattery: Int
+        get() = prefs.getInt("senderBattery", -1)
+        set(v) = prefs.edit().putInt("senderBattery", v).apply()
     var peerToken: String? // the sender's FCM token, learned by the receiver
         get() = string("peer")
         set(v) = put("peer", v)

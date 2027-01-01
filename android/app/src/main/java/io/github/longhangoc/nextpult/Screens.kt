@@ -73,7 +73,28 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -126,9 +147,14 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
         }
     }
 
+    // The large title folds away while scrolling; each page starts unfolded.
+    val scroll = key(page) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) }
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            MediumTopAppBar(
+                scrollBehavior = scroll,
                 title = {
                     AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") { Text(it) }
                 },
@@ -257,6 +283,14 @@ private fun Home(
     onReply: (JSONObject) -> Unit,
 ) {
     val role = remember(tick) { activity.store.role }
+    var query by rememberSaveable { mutableStateOf("") }
+    var app by rememberSaveable { mutableStateOf<String?>(null) }
+    val apps = remember(entries) { entries.map { it.second.optString("app") }.filter { it.isNotEmpty() }.distinct() }
+    if (app != null && app !in apps) app = null
+    val shown = remember(entries, query, app) {
+        val keep = searchHistory(entries.map { it.second }, query, app).toHashSet()
+        entries.filter { it.second in keep }
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -268,21 +302,69 @@ private fun Home(
             else -> item(key = "welcome") { Welcome(activity) }
         }
         if (role == "recv") {
-            if (entries.isEmpty()) {
-                item(key = "empty") { Empty() }
+            if (entries.isNotEmpty()) {
+                item(key = "search") { Search(query, { query = it }, apps, app) { app = it } }
             }
-            items(entries, key = { it.first }) { (_, item) ->
-                Box(Modifier.animateItem()) { Entry(activity, tick, item) { onReply(item) } }
+            if (shown.isEmpty()) {
+                item(key = "empty") { Empty(if (entries.isEmpty()) "Chưa có thông báo nào" else "Không tìm thấy") }
+            }
+            var day = ""
+            shown.forEach { (rowKey, item) ->
+                val label = dayLabel(item.optLong("at"))
+                if (label != day) {
+                    day = label
+                    item(key = "day:$rowKey") { DayHeader(label, Modifier.animateItem()) }
+                }
+                item(key = rowKey) {
+                    Box(Modifier.animateItem()) { Entry(activity, tick, item) { onReply(item) } }
+                }
+            }
+        }
+    }
+}
+
+private fun dayLabel(at: Long) = when {
+    DateUtils.isToday(at) -> "Hôm nay"
+    DateUtils.isToday(at + DateUtils.DAY_IN_MILLIS) -> "Hôm qua"
+    else -> SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(at))
+}
+
+@Composable
+private fun DayHeader(label: String, modifier: Modifier) {
+    Box(modifier.fillMaxWidth(), Alignment.Center) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Text(label, Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun Search(query: String, onQuery: (String) -> Unit, apps: List<String>, app: String?, onApp: (String?) -> Unit) {
+    Column {
+        TextField(
+            query, onQuery, Modifier.fillMaxWidth(),
+            placeholder = { Text("Tìm người, nội dung, ứng dụng") },
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(Icons.Filled.Clear, "Xoá từ khoá") }
+            },
+            singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(focusedIndicatorColor = Transparent, unfocusedIndicatorColor = Transparent),
+        )
+        if (apps.size > 1) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(apps) { name -> FilterChip(app == name, { onApp(if (app == name) null else name) }, { Text(name) }) }
             }
         }
     }
 }
 
 @Composable
-private fun Empty() {
+private fun Empty(text: String) {
     Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Filled.Notifications, null, Modifier.size(64.dp), MaterialTheme.colorScheme.outlineVariant)
-        Text("Chưa có thông báo nào", color = MaterialTheme.colorScheme.outline)
+        Text(text, color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -290,6 +372,48 @@ private fun Empty() {
 fun Section(content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth().animateContentSize()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+/** The status card: a soft gradient so it reads as the header of the page. */
+@Composable
+private fun Hero(content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val gradient = Brush.linearGradient(listOf(colors.primaryContainer, colors.tertiaryContainer))
+    CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
+        Column(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(gradient).animateContentSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+    }
+}
+
+/** A ring pulses around the tick while all is well. */
+@Composable
+private fun Health(ok: Boolean) {
+    val colour = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val pulse by rememberInfiniteTransition(label = "pulse")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(1800)), label = "ring")
+    Box(Modifier.size(52.dp), Alignment.Center) {
+        if (ok) {
+            // graphicsLayer: the animation redraws this layer only, nothing is recomposed.
+            Box(
+                Modifier.size(40.dp).graphicsLayer {
+                    scaleX = 1f + pulse * 0.35f
+                    scaleY = scaleX
+                    alpha = 0.35f * (1f - pulse)
+                }.background(colour, CircleShape),
+            )
+        }
+        AnimatedContent(ok, label = "health") { good ->
+            Icon(
+                if (good) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                if (good) "Bình thường" else "Có lỗi",
+                Modifier.size(40.dp),
+                colour,
+            )
+        }
     }
 }
 
@@ -344,16 +468,11 @@ private fun Status(activity: MainActivity, tick: Int) {
         }
     }
     val healthy = error == null && !blocked
+    val seen = remember(tick) { store.senderSeen }
+    val battery = remember(tick) { store.senderBattery }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        AnimatedContent(healthy, label = "health") { ok ->
-            Icon(
-                if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-                if (ok) "Bình thường" else "Có lỗi",
-                Modifier.size(40.dp),
-                if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
+        Health(healthy)
+        Spacer(Modifier.width(14.dp))
         Column {
             Text(
                 connection,
@@ -363,6 +482,12 @@ private fun Status(activity: MainActivity, tick: Int) {
                 event ?: if (store.role == "send") "Chưa gửi tin nào" else "Chưa nhận tin nào",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (store.role == "recv" && seen > 0 && battery >= 0) {
+                Text(
+                    "Máy gửi: pin $battery% · liên lạc ${DateUtils.getRelativeTimeSpanString(seen)}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
     error?.let { Text("Lỗi: $it", color = MaterialTheme.colorScheme.error) }
@@ -379,7 +504,7 @@ private fun Receive(activity: MainActivity, tick: Int) {
     val ready = remember(tick) { url != null && FirebaseApp.getApps(activity).isNotEmpty() }
     val paired = remember(tick) { store.peerToken != null }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Section { Status(activity, tick) }
+        Hero { Status(activity, tick) }
         if (!ready) {
             ServerForm(activity, url.orEmpty())
         } else if (!paired) {
@@ -439,7 +564,9 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
         History.icon(activity, item.optString("pkg"))?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
     }
     val colors = if (mine) CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors()
-    Card(Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp).animateContentSize(), colors = colors) {
+    // Chat bubbles: the pointed corner tells who spoke.
+    val shape = if (mine) RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp) else RoundedCornerShape(6.dp, 22.dp, 22.dp, 22.dp)
+    Card(Modifier.fillMaxWidth().padding(start = if (mine) 48.dp else 0.dp).animateContentSize(), shape, colors) {
         Row(Modifier.padding(12.dp)) {
             if (!mine) {
                 if (icon != null) {
@@ -454,7 +581,7 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                 val head = if (mine) {
                     "Bạn · " + replyState(item.optString("status"), item.optLong("at"), System.currentTimeMillis())
                 } else {
-                    item.optString("app")
+                    item.optString("app") + if (item.optBoolean("call")) " · 📞 cuộc gọi" else ""
                 }
                 Text("$head · $time", style = MaterialTheme.typography.labelMedium)
                 if (!mine) Text(item.optString("title"), style = MaterialTheme.typography.titleMedium)
@@ -462,6 +589,17 @@ private fun Entry(activity: MainActivity, tick: Int, item: JSONObject, onReply: 
                 item.optString("reason").takeIf { it.isNotEmpty() }?.let {
                     val failed = item.optString("status") == "failed"
                     Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline)
+                }
+                // Only a definite failure: anything else may still arrive, and would then be sent twice.
+                if (mine && item.optString("status") == "failed" && item.optString("title").isNotEmpty()) {
+                    TextButton({
+                        val context = activity.applicationContext
+                        thread { sendReply(context, item.optString("id"), item.optString("title"), item.optString("text")) }
+                    }, Modifier.align(Alignment.End)) {
+                        Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Gửi lại")
+                    }
                 }
                 if (!mine && item.optBoolean("canReply") && activity.store.peerToken != null) {
                     FilledTonalButton(onReply, Modifier.align(Alignment.End)) {
@@ -481,7 +619,7 @@ private fun Send(activity: MainActivity, tick: Int) {
     val pairing = remember(tick) { store.pairing }
     var picking by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Section { Status(activity, tick) }
+        Hero { Status(activity, tick) }
         if (pairing == null) {
             ActionButton(Icons.Filled.Search, "Quét mã trên máy nhận") { activity.pair() }
         } else {

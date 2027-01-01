@@ -10,10 +10,16 @@ android {
         applicationId = "io.github.longhangoc.nextpult"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.17"
+        versionCode = 18
+        versionName = "0.18"
     }
     buildFeatures { compose = true }
+    // Shrinking keeps the download small; unused code from Compose and Firebase is most of it.
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+    }
     // Release builds are signed with the key given by the release workflow; Android only
     // installs an update signed with the same key as the app already there.
     val keystore = System.getenv("KEYSTORE_FILE")

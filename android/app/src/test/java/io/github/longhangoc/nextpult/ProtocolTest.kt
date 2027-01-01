@@ -185,4 +185,47 @@ class ProtocolTest {
         assertNull(percent(100, -1)) // the server did not say how big the file is
         assertNull(percent(100, 0))
     }
+
+    @Test fun newMessagesSurviveTheRoundTrip() {
+        val key = ByteArray(32) { 1 }
+        for (msg in listOf(Msg.Gone("0|a|1"), Msg.Ping(62, true), note.copy(call = true))) {
+            assertEquals(msg, open(seal(msg, key), key))
+        }
+    }
+
+    @Test fun onlyAnIncomingCallRings() {
+        assertTrue(isRinging("call", false, 1))
+        assertFalse(isRinging("call", true, 2)) // answered call that still has a full screen intent
+        assertTrue(isRinging("call", true, 0)) // apps without CallStyle
+        assertFalse(isRinging("call", false, 0))
+        assertFalse(isRinging("msg", true, 1))
+        assertFalse(isRinging(null, true, 0))
+    }
+
+    @Test fun goneRemovesOnlyThatNotification() {
+        val tags = listOf("0|a|1#5", "0|a|1#9", "0|a|10#5", "0|a|1", "status")
+        assertEquals(listOf("0|a|1#5", "0|a|1#9"), goneTags(tags, "0|a|1"))
+    }
+
+    @Test fun twoCallsFromOnePersonAreBothKept() {
+        val call = note.copy(call = true)
+        val list = addEntry(addEntry(JSONArray(), entry(call, 1), 10), entry(call, 2), 10)
+        assertEquals(2, list.length())
+    }
+
+    @Test fun replyKeepsTheTitleSoItCanBeSentAgain() {
+        assertEquals("Lan", replyEntry("i", "r", "ok", 1, "Lan").getString("title"))
+    }
+
+    @Test fun searchIgnoresCaseAndVietnameseAccents() {
+        val a = entry(note.copy(app = "Messenger", title = "Đỗ Hà", text = "Ăn cơm chưa"), 1)
+        val b = entry(note.copy(app = "Gmail", title = "Bank", text = "OTP 1234"), 2)
+        val rows = listOf(a, b)
+        assertEquals(listOf(a), searchHistory(rows, "do ha", null))
+        assertEquals(listOf(a), searchHistory(rows, "COM", null))
+        assertEquals(listOf(b), searchHistory(rows, "gmail", null))
+        assertEquals(rows, searchHistory(rows, "  ", null))
+        assertEquals(listOf(b), searchHistory(rows, "", "Gmail"))
+        assertEquals(emptyList<Any>(), searchHistory(rows, "otp", "Messenger"))
+    }
 }

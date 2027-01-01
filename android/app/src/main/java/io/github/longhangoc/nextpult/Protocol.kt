@@ -4,13 +4,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 import java.security.SecureRandom
+import java.text.Normalizer
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 sealed interface Msg {
-    data class Note(val id: String, val pkg: String, val app: String, val title: String, val text: String, val canReply: Boolean) : Msg
+    data class Note(val id: String, val pkg: String, val app: String, val title: String, val text: String, val canReply: Boolean, val call: Boolean = false) : Msg
+    data class Gone(val id: String) : Msg // dismissed or read on the sender
+    data class Ping(val battery: Int, val charging: Boolean) : Msg // the sender is alive
     data class Icon(val pkg: String, val data: String) : Msg
     data class Hello(val token: String, val name: String = "") : Msg
     data class Welcome(val name: String) : Msg // the receiver confirms the pairing
@@ -36,8 +39,10 @@ fun open(payload: String, key: ByteArray): Msg? = runCatching {
     when (j.getString("type")) {
         "note" -> Msg.Note(
             j.getString("id"), j.getString("pkg"), j.getString("app"), j.getString("title"), j.getString("text"),
-            j.getBoolean("canReply"),
+            j.getBoolean("canReply"), j.optBoolean("call"),
         )
+        "gone" -> Msg.Gone(j.getString("id"))
+        "ping" -> Msg.Ping(j.getInt("battery"), j.getBoolean("charging"))
         "icon" -> Msg.Icon(j.getString("pkg"), j.getString("data"))
         "hello" -> Msg.Hello(j.getString("token"), j.optString("name"))
         "welcome" -> Msg.Welcome(j.getString("name"))
@@ -54,7 +59,9 @@ private fun cipher(mode: Int, key: ByteArray, nonce: ByteArray) = Cipher.getInst
 private fun toJson(msg: Msg) = JSONObject().apply {
     when (msg) {
         is Msg.Note -> put("type", "note").put("id", msg.id).put("pkg", msg.pkg).put("app", msg.app)
-            .put("title", msg.title).put("text", msg.text).put("canReply", msg.canReply)
+            .put("title", msg.title).put("text", msg.text).put("canReply", msg.canReply).put("call", msg.call)
+        is Msg.Gone -> put("type", "gone").put("id", msg.id)
+        is Msg.Ping -> put("type", "ping").put("battery", msg.battery).put("charging", msg.charging)
         is Msg.Icon -> put("type", "icon").put("pkg", msg.pkg).put("data", msg.data)
         is Msg.Hello -> put("type", "hello").put("token", msg.token).put("name", msg.name)
         is Msg.Welcome -> put("type", "welcome").put("name", msg.name)
@@ -152,17 +159,17 @@ fun isPackageName(s: String) = s.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*
 
 fun entry(note: Msg.Note, at: Long): JSONObject = JSONObject()
     .put("id", note.id).put("pkg", note.pkg).put("app", note.app).put("title", note.title)
-    .put("text", note.text).put("canReply", note.canReply).put("at", at)
+    .put("text", note.text).put("canReply", note.canReply).put("call", note.call).put("at", at)
 
-fun replyEntry(id: String, rid: String, text: String, at: Long): JSONObject = JSONObject()
-    .put("id", id).put("rid", rid).put("text", text).put("at", at).put("mine", true).put("status", "sending")
+fun replyEntry(id: String, rid: String, text: String, at: Long, title: String = ""): JSONObject = JSONObject()
+    .put("id", id).put("title", title).put("rid", rid).put("text", text).put("at", at).put("mine", true).put("status", "sending")
 
 private fun JSONArray.items() = (0 until length()).map { getJSONObject(it) }
 
 fun addEntry(list: JSONArray, new: JSONObject, max: Int): JSONArray {
     val old = list.items()
     val previous = old.lastOrNull { it.getString("id") == new.getString("id") && !it.optBoolean("mine") }
-    val repeat = !new.optBoolean("mine") && previous != null &&
+    val repeat = !new.optBoolean("mine") && !new.optBoolean("call") && previous != null &&
         previous.getString("title") == new.getString("title") && previous.getString("text") == new.getString("text")
     return if (repeat) list else JSONArray((old + new).takeLast(max))
 }
@@ -228,3 +235,24 @@ fun isNewer(tag: String, current: String): Boolean {
 
 /** Whole percent downloaded, or null when the total size is unknown. */
 fun percent(done: Long, total: Long): Int? = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else null
+
+private const val CALL_INCOMING = 1 // Notification.CallStyle.CALL_TYPE_INCOMING
+
+/** True while a call notification is still ringing, as opposed to answered or missed. */
+fun isRinging(category: String?, fullScreen: Boolean, callType: Int) =
+    category == "call" && if (callType != 0) callType == CALL_INCOMING else fullScreen
+
+/** The receiver's notifications that mirror source notification [id]; their tags are "id#suffix". */
+fun goneTags(tags: List<String>, id: String) = tags.filter { it.substringBeforeLast('#', "") == id }
+
+// So "do ha" finds "Đỗ Hà": Vietnamese is often typed without accents.
+private fun plain(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
+    .replace(Regex("\\p{Mn}+"), "").replace('đ', 'd')
+
+fun searchHistory(rows: List<JSONObject>, query: String, app: String?): List<JSONObject> {
+    val needle = plain(query.trim())
+    return rows.filter { row ->
+        (app == null || row.optString("app") == app) &&
+            listOf("app", "title", "text").any { plain(row.optString(it)).contains(needle) }
+    }
+}

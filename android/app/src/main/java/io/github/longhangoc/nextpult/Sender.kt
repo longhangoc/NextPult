@@ -40,8 +40,11 @@ import kotlin.concurrent.thread
 class Listener : NotificationListenerService() {
     private val sent = LinkedHashMap<String, String>()
 
+    private val ringing = HashSet<String>()
+
     override fun onListenerConnected() {
         instance = this
+        Heartbeat.schedule(this) // also restarts it after a reboot
     }
 
     override fun onListenerDisconnected() {
@@ -62,10 +65,13 @@ class Listener : NotificationListenerService() {
             ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         if (title.isEmpty() && text.isEmpty()) return
         val fingerprint = "$title\u0000$text"
+        val call = isRinging(n.category, n.fullScreenIntent != null, n.extras.getInt("android.callType", 0))
+        // Answered: the notification stays but the other phone must stop ringing.
+        if (!call && ringing.remove(sbn.key)) enqueue(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
         val forward = shouldForward(
             sbn.packageName,
             store.allowedApps,
-            n.flags and Notification.FLAG_ONGOING_EVENT != 0,
+            !call && n.flags and Notification.FLAG_ONGOING_EVENT != 0, // ringing calls are ongoing
             n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             fingerprint,
             sent[sbn.key],
@@ -78,11 +84,23 @@ class Listener : NotificationListenerService() {
         }.getOrDefault(sbn.packageName)
         val context = applicationContext
         thread { sendIcon(context, sbn.packageName, pairing) } // drawing and compressing is not main-thread work
-        enqueue(this, sbn.key, Msg.Note(sbn.key, sbn.packageName, app, title, text, replyAction(n) != null))
+        if (call) ringing.add(sbn.key)
+        // Some apps remove and repost: a "gone" still waiting must not delete the new one.
+        WorkManager.getInstance(this).cancelUniqueWork("gone:${sbn.key}")
+        enqueue(this, sbn.key, Msg.Note(sbn.key, sbn.packageName, app, title, text, replyAction(n) != null, call))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         sent.remove(sbn.key)
+        val rang = ringing.remove(sbn.key)
+        // Music players and other ongoing notifications were never forwarded.
+        if (!rang && sbn.notification.flags and Notification.FLAG_ONGOING_EVENT != 0) return
+        val store = Store(this)
+        // Not only what is in [sent]: that is lost when the process restarts.
+        if (store.role != "send" || sbn.packageName !in store.allowedApps) return
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        // Its own queue name, so it cannot replace a message that is still waiting to be sent.
+        enqueue(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
     }
 }
 
@@ -114,6 +132,7 @@ fun deviceName(context: Context): String =
 /** Tells the receiver where to send replies. */
 fun sendHello(context: Context) {
     if (FirebaseApp.getApps(context).isEmpty() || Store(context).pairing == null) return
+    Heartbeat.schedule(context, 5_000) // so the receiver sees the battery right away
     FirebaseMessaging.getInstance().token.addOnSuccessListener { enqueue(context, "hello", Msg.Hello(it, deviceName(context))) }
 }
 
