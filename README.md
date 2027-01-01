@@ -6,7 +6,7 @@ Forward notifications from one Android phone (the sender) to another (the receiv
 and reply to messages from the receiver.
 
 - End-to-end encrypted: only your two phones hold the key.
-- No shared server: you run your own Firebase project and Cloudflare Worker, both on free tiers.
+- Use the shared NextPult server with nothing to set up, or run your own Firebase project and Cloudflare Worker, both on free tiers.
 - Original app icons, searchable history, light and dark themes.
 - One tap copies a one-time code.
 - Dismissals sync to the receiver, incoming calls ring, and it warns you when the sender goes silent.
@@ -18,7 +18,12 @@ Both phones need Android 8 or later and Google Play services. The app is in Engl
 Download the APK from [Releases](https://github.com/longhangoc/NextPult/releases/latest) on both phones.
 Later versions can be installed from inside the app: **Settings** → **Update app**.
 
-The receiver has a step-by-step guide for the setup below: **Settings → Server setup guide**.
+## Choose a server
+On the receiver, pick one:
+- **NextPult server:** nothing to set up, go straight to pairing. It is shared, so its free daily quota is shared too.
+  Content is end-to-end encrypted; the server can still see when messages pass and the phones' push tokens.
+- **Set up your own notification server:** follow steps 1 and 2 below. The app has a step-by-step guide:
+  **Settings → Server setup guide**.
 
 ## 1. Create a Firebase project
 1. Go to https://console.firebase.google.com and create a project (Google Analytics is not needed).

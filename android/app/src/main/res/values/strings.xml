@@ -103,7 +103,7 @@
     <string name="pairing_qr">Pairing QR code</string>
     <string name="permissions">Permissions</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_e2e">Content is end-to-end encrypted with a key only the two phones have. It travels through your own server (Cloudflare Worker and Firebase).</string>
+    <string name="privacy_e2e">Content is end-to-end encrypted with a key only the two phones have. It travels through the server you chose: the NextPult server or your own (Cloudflare Worker and Firebase).</string>
     <string name="privacy_history">The history stays on the receiver and is not backed up.</string>
     <string name="ready_to_install">NextPult %1$s is ready to install.</string>
     <string name="receiver_changed">The receiver has a new code. Pair again</string>
@@ -172,7 +172,7 @@
     <string name="copy_code">Copy %1$s</string>
     <string name="guide">Server setup guide</string>
     <string name="guide_detail">Create your own Firebase project and Worker</string>
-    <string name="guide_offer">No server yet? Follow the guide</string>
+    <string name="guide_offer">Not created yet? Follow the guide</string>
     <string name="guide_step">Step %1$d of %2$d</string>
     <string name="next">Next</string>
     <string name="guide_start">Before you start</string>
@@ -199,4 +199,8 @@
     <string name="guide_other_project">The two files belong to different Firebase projects.</string>
     <string name="guide_connect">Connect the app</string>
     <string name="guide_connect_text">Open your Worker address (it ends in workers.dev). Scan the QR code shown there from another screen, or type the address below.\n\nWhen it connects, delete the key file from Downloads.</string>
+    <string name="server_nextpult">NextPult server</string>
+    <string name="server_nextpult_detail">Ready to use, nothing to set up</string>
+    <string name="server_own">Set up your own notification server</string>
+    <string name="server_own_detail">You create it yourself first. Step-by-step guide included, about 10 minutes.</string>
 </resources>
