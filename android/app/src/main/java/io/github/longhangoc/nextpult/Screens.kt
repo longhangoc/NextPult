@@ -459,7 +459,7 @@ private fun Send(activity: MainActivity, tick: Int) {
                 }
             }
             Section {
-                Text("Đã ghép đôi qua ${pairing.url}")
+                WorkerLink("Đã ghép đôi qua", pairing.url)
                 val allowed = remember(tick) { store.allowedApps }
                 val count = allowed.size
                 SelectedApps(activity, allowed) { picking = true }
@@ -498,6 +498,21 @@ private fun SelectedApps(activity: MainActivity, allowed: Set<String>, onClick: 
                 }.getOrDefault(pkg)
             }
             Image(icon, name, Modifier.animateItem().size(44.dp).clip(CircleShape).clickable(onClick = onClick))
+        }
+    }
+}
+
+/** The server address stays hidden until the eye is tapped, so screenshots do not leak it. */
+@Composable
+fun WorkerLink(label: String, url: String, modifier: Modifier = Modifier) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label)
+            Text(if (shown) url else "••••••••••••")
+        }
+        IconButton({ shown = !shown }) {
+            Icon(painterResource(if (shown) R.drawable.ic_eye else R.drawable.ic_eye_off), if (shown) "Ẩn địa chỉ máy chủ" else "Hiện địa chỉ máy chủ")
         }
     }
 }

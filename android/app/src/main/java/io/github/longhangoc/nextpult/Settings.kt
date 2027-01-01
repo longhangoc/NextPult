@@ -129,14 +129,15 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
     if (role == "recv") {
         Group("Kết nối") {
             Item(Icons.Filled.Search, "Mã ghép đôi", if (showCode) "Bấm để ẩn" else "Hiện mã QR cho máy gửi") { showCode = !showCode }
-            Item(Icons.Filled.Refresh, "Đổi máy chủ", url ?: "Chưa có") { changing = !changing }
+            url?.let { WorkerLink("Máy chủ", it, Modifier.padding(horizontal = 16.dp)) }
+            Item(Icons.Filled.Refresh, "Đổi máy chủ") { changing = !changing }
         }
         if (showCode && url != null) PairingCode(activity, tick, url)
-        if (changing) ServerForm(activity, url.orEmpty())
+        if (changing) ServerForm(activity, "") // empty, or the field would reveal the hidden address
     }
     if (role == "send") {
         Group("Kết nối") {
-            Item(Icons.Filled.Search, "Ghép với máy khác", url) { activity.pair() }
+            Item(Icons.Filled.Search, "Ghép với máy khác") { activity.pair() }
         }
     }
 
