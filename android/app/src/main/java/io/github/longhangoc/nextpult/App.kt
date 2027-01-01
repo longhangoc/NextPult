@@ -36,6 +36,9 @@ class App : Application() {
 fun Context.show(tag: String, title: String, text: String, app: String? = null) {
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel("mirror", "Thông báo nhận", NotificationManager.IMPORTANCE_HIGH))
+    // Android silently drops new notifications once an app has about 50 on screen.
+    val active = manager.activeNotifications.map { (it.tag ?: "") to it.postTime }
+    toCancel(active, tag, 40).forEach { manager.cancel(it, 0) }
     manager.notify(
         tag,
         0,

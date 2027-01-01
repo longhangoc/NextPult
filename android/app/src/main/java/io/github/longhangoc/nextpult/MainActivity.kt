@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -95,8 +96,8 @@ class MainActivity : Activity() {
         askNotificationPermission()
         status = text(statusText())
         val url = store.workerUrl
-        if (url == null || store.firebaseConfig == null) {
-            serverForm("")
+        if (url == null || FirebaseApp.getApps(this).isEmpty()) {
+            serverForm(url.orEmpty())
         } else {
             val qr = ImageView(this).apply {
                 adjustViewBounds = true
@@ -145,11 +146,7 @@ class MainActivity : Activity() {
                 if (http.responseCode != 200) {
                     error(http.errorStream?.bufferedReader()?.readText() ?: "mã ${http.responseCode}")
                 }
-                val json = JSONObject(http.inputStream.bufferedReader().readText())
-                // Rebuilt in a fixed order so the same server always compares equal.
-                JSONObject().apply {
-                    for (name in listOf("projectId", "appId", "apiKey", "senderId")) put(name, json.getString(name))
-                }.toString()
+                parseConfig(http.inputStream.bufferedReader().readText()) ?: error("máy chủ trả cấu hình thiếu")
             }
             runOnUiThread {
                 result.onFailure { alert("Không kết nối được: ${it.message}") }
@@ -191,8 +188,8 @@ class MainActivity : Activity() {
             }
             button("Chọn ứng dụng được chuyển (${store.allowedApps.size})") { pickApps() }
             button("Gửi thử") {
-                val key = store.pairing?.key ?: return@button
-                enqueue(this, "test", seal(Note("test", "NextPult", "Gửi thử", "Hai máy đã kết nối."), key))
+                val target = store.pairing ?: return@button
+                enqueue(this, "test", target, seal(Note("test", "NextPult", "Gửi thử", "Hai máy đã kết nối."), target.key))
             }
             button("Ghép với máy khác") { pair() }
         }
@@ -275,10 +272,12 @@ class MainActivity : Activity() {
     }
 
     private fun alert(message: String) {
+        if (isFinishing || isDestroyed) return // a slow request can outlive the screen
         AlertDialog.Builder(this).setMessage(message).setPositiveButton("Đóng", null).show()
     }
 
     private fun confirm(message: String, action: () -> Unit) {
+        if (isFinishing || isDestroyed) return
         AlertDialog.Builder(this).setMessage(message)
             .setPositiveButton("Đồng ý") { _, _ -> action() }
             .setNegativeButton("Huỷ", null)

@@ -86,4 +86,27 @@ class ProtocolTest {
         assertEquals(Outcome.UNPAIR, outcome(410))
         for (code in listOf(400, 404)) assertEquals(Outcome.DROP, outcome(code))
     }
+
+    @Test fun queuedMessageBelongsToOnePairing() {
+        val p = Pairing("https://w.example", "t", key)
+        assertEquals(pairId(p), pairId(parsePairing(p.toQr())!!))
+        assertNotEquals(pairId(p), pairId(Pairing(p.url, "t2", key)))
+        assertNotEquals(pairId(p), pairId(Pairing(p.url, "t", ByteArray(32))))
+    }
+
+    @Test fun serverConfig() {
+        val good = """{"senderId":"4","apiKey":"3","appId":"2","projectId":"1","extra":"x"}"""
+        assertEquals("""{"projectId":"1","appId":"2","apiKey":"3","senderId":"4"}""".length, parseConfig(good)!!.length)
+        for (bad in listOf("", "{}", good.replace("\"appId\":\"2\"", "\"appId\":\"\""), good.replace("\"apiKey\":\"3\",", ""))) {
+            assertNull(bad, parseConfig(bad))
+        }
+    }
+
+    @Test fun oldestMirroredNotificationsMakeRoom() {
+        val active = (1..41).map { "n$it" to it.toLong() }.shuffled()
+        assertEquals(listOf("n1", "n2"), toCancel(active, "new", 40))
+        assertEquals(emptyList<String>(), toCancel(active.take(39), "new", 40))
+        // Updating one that is already shown needs no room.
+        assertEquals(listOf("n1"), toCancel(active, "n5", 40))
+    }
 }

@@ -46,7 +46,7 @@ class Listener : NotificationListenerService() {
         val app = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
         }.getOrDefault(sbn.packageName)
-        enqueue(this, sbn.key, seal(Note(sbn.key, app, title, text), pairing.key))
+        enqueue(this, sbn.key, pairing, seal(Note(sbn.key, app, title, text), pairing.key))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -55,9 +55,9 @@ class Listener : NotificationListenerService() {
 }
 
 /** A newer version of the same notification replaces one still waiting, so retries cannot reorder them. */
-fun enqueue(context: Context, id: String, payload: String) {
+fun enqueue(context: Context, id: String, pairing: Pairing, payload: String) {
     val request = OneTimeWorkRequestBuilder<SendWorker>()
-        .setInputData(workDataOf("payload" to payload, "at" to System.currentTimeMillis()))
+        .setInputData(workDataOf("payload" to payload, "pair" to pairId(pairing), "at" to System.currentTimeMillis()))
         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
         .build()
@@ -69,6 +69,8 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
         val store = Store(applicationContext)
         val pairing = store.pairing ?: return Result.failure()
         val payload = inputData.getString("payload") ?: return Result.failure()
+        // Sealed with an older key: the receiver could not read it.
+        if (inputData.getInt("pair", 0) != pairId(pairing)) return Result.failure()
         if (System.currentTimeMillis() - inputData.getLong("at", 0) > TimeUnit.HOURS.toMillis(24)) {
             store.error("Bỏ một tin không gửi được trong 24 giờ")
             return Result.failure()

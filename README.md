@@ -5,10 +5,14 @@ Nội dung được mã hoá đầu cuối. Mỗi người dùng máy chủ củ
 
 Cả hai máy cần Android 8 trở lên và Google Play Services.
 
+File APK chưa được phát hành; tự build bằng lệnh ở mục Phát triển (`android/app/build/outputs/apk/debug/`).
+
 ## 1. Tạo dự án Firebase
 1. Vào https://console.firebase.google.com, tạo dự án (không cần Google Analytics).
 2. Thêm app **Android** với tên gói `io.github.longhangoc.nextpult`, tải `google-services.json`.
 3. Project settings → **Service accounts** → **Generate new private key**, tải file khoá.
+
+<!-- Ảnh cần chụp: tạo dự án, thêm app Android, tạo khoá -->
 
 File khoá là bí mật: không gửi cho ai, dán xong thì xoá.
 
@@ -20,6 +24,8 @@ Dán nội dung hai file vào:
 - `GOOGLE_SERVICES`: `google-services.json`
 - `SERVICE_ACCOUNT`: file khoá
 
+<!-- Ảnh cần chụp: form Deploy, trang Variables and Secrets -->
+
 Nếu cần sửa sau này: Cloudflare → Workers & Pages → Worker của bạn → Settings → Variables and Secrets.
 
 Kiểm tra: mở `https://<worker>/config` thấy `projectId`, `appId`, `apiKey`, `senderId`.
@@ -30,6 +36,8 @@ Ai biết địa chỉ Worker đều có thể dùng nó, nên đừng đăng c�
 1. **Máy nhận:** cài app, chọn **Nhận thông báo**, quét mã trên `https://<worker>/` hoặc gõ địa chỉ.
 2. **Máy gửi:** cài app, chọn **Gửi thông báo đi**, quét mã đang hiện trên máy nhận.
 3. Trên máy gửi: cấp quyền đọc thông báo, cho phép chạy nền, chọn ứng dụng được chuyển, bấm **Gửi thử**.
+
+<!-- Ảnh cần chụp: chọn vai trò, mã QR trên máy nhận, màn hình máy gửi -->
 
 Nếu không bật được quyền đọc thông báo (Android 13+): Thông tin ứng dụng → ⋮ → **Cho phép cài đặt bị hạn chế**.
 

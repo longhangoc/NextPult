@@ -88,3 +88,22 @@ fun outcome(status: Int) = when {
     status == 429 || status >= 500 -> Outcome.RETRY
     else -> Outcome.DROP
 }
+
+/** Changes with the token or the key, so a message queued for an old pairing can be recognised. */
+fun pairId(p: Pairing): Int = 31 * p.token.hashCode() + p.key.contentHashCode()
+
+/** The four Firebase values in a fixed order, or null if any is missing or blank. */
+fun parseConfig(body: String): String? = runCatching {
+    val json = JSONObject(body)
+    val out = JSONObject()
+    for (name in listOf("projectId", "appId", "apiKey", "senderId")) {
+        out.put(name, json.getString(name).also { require(it.isNotBlank()) })
+    }
+    out.toString()
+}.getOrNull()
+
+/** Tags to cancel, oldest first, so that showing [incoming] keeps at most [limit] on screen. */
+fun toCancel(active: List<Pair<String, Long>>, incoming: String, limit: Int): List<String> {
+    val others = active.filter { it.first != incoming }
+    return others.sortedBy { it.second }.take((others.size - limit + 1).coerceAtLeast(0)).map { it.first }
+}
