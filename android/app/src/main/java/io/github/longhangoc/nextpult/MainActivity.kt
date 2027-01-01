@@ -109,8 +109,8 @@ class MainActivity : Activity() {
             column.addView(Button(this).apply {
                 text = "Gửi thử cho máy này"
                 setOnClickListener { sendToSelf(url, task.result, result) }
-            }, 2 + 1)
-            column.addView(result, 2 + 2)
+            }, 3) // below "Kết nối", above the long curl command
+            column.addView(result, 4)
             column.addView(Button(this).apply {
                 tag = "share"
                 text = "Chia sẻ lệnh gửi thử"
