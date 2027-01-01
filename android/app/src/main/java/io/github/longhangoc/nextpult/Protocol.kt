@@ -12,7 +12,8 @@ import javax.crypto.spec.SecretKeySpec
 sealed interface Msg {
     data class Note(val id: String, val pkg: String, val app: String, val title: String, val text: String, val canReply: Boolean) : Msg
     data class Icon(val pkg: String, val data: String) : Msg
-    data class Hello(val token: String) : Msg
+    data class Hello(val token: String, val name: String = "") : Msg
+    data class Welcome(val name: String) : Msg // the receiver confirms the pairing
     data class Reply(val id: String, val title: String, val rid: String, val text: String, val at: Long) : Msg
     data class Result(val rid: String, val ok: Boolean, val reason: String = "") : Msg
 }
@@ -38,7 +39,8 @@ fun open(payload: String, key: ByteArray): Msg? = runCatching {
             j.getBoolean("canReply"),
         )
         "icon" -> Msg.Icon(j.getString("pkg"), j.getString("data"))
-        "hello" -> Msg.Hello(j.getString("token"))
+        "hello" -> Msg.Hello(j.getString("token"), j.optString("name"))
+        "welcome" -> Msg.Welcome(j.getString("name"))
         "reply" -> Msg.Reply(j.getString("id"), j.getString("title"), j.getString("rid"), j.getString("text"), j.getLong("at"))
         "result" -> Msg.Result(j.getString("rid"), j.getBoolean("ok"), j.optString("reason"))
         else -> null
@@ -54,7 +56,8 @@ private fun toJson(msg: Msg) = JSONObject().apply {
         is Msg.Note -> put("type", "note").put("id", msg.id).put("pkg", msg.pkg).put("app", msg.app)
             .put("title", msg.title).put("text", msg.text).put("canReply", msg.canReply)
         is Msg.Icon -> put("type", "icon").put("pkg", msg.pkg).put("data", msg.data)
-        is Msg.Hello -> put("type", "hello").put("token", msg.token)
+        is Msg.Hello -> put("type", "hello").put("token", msg.token).put("name", msg.name)
+        is Msg.Welcome -> put("type", "welcome").put("name", msg.name)
         is Msg.Reply -> put("type", "reply").put("id", msg.id).put("title", msg.title).put("rid", msg.rid).put("text", msg.text).put("at", msg.at)
         is Msg.Result -> put("type", "result").put("rid", msg.rid).put("ok", msg.ok).put("reason", msg.reason)
     }
@@ -194,4 +197,31 @@ fun rowKeys(newestFirst: List<JSONObject>): List<String> {
         val n = seen.merge(base, 1, Int::plus)!!
         "$base/$n"
     }.asReversed()
+}
+
+data class Release(val version: String, val apkUrl: String)
+
+/** The latest release as the GitHub API describes it, if it carries an APK served by GitHub over https. */
+fun parseRelease(body: String): Release? = runCatching {
+    val json = JSONObject(body)
+    val assets = json.getJSONArray("assets")
+    val url = (0 until assets.length()).map { assets.getJSONObject(it) }
+        .first { it.getString("name").endsWith(".apk") }
+        .getString("browser_download_url")
+    val uri = URI(url)
+    require(uri.scheme == "https" && uri.host == "github.com")
+    Release(json.getString("tag_name"), url)
+}.getOrNull()
+
+/** "v0.100" is newer than "0.99": parts are compared as numbers. Anything unreadable is not newer. */
+fun isNewer(tag: String, current: String): Boolean {
+    fun parts(v: String) = v.removePrefix("v").split('.').map { it.toIntOrNull() }
+    val new = parts(tag)
+    val old = parts(current)
+    if (null in new || null in old) return false
+    for (i in 0 until maxOf(new.size, old.size)) {
+        val diff = (new.getOrNull(i) ?: 0) - (old.getOrNull(i) ?: 0)
+        if (diff != 0) return diff > 0
+    }
+    return false
 }

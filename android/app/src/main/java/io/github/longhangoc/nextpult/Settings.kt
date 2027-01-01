@@ -87,6 +87,7 @@ fun SettingsMenu(activity: MainActivity, go: (Page) -> Unit) = PageColumn {
     Card(Modifier.fillMaxWidth()) {
         Item(Icons.Filled.Settings, "Cài đặt ứng dụng", "Giao diện, kết nối, quyền, dữ liệu") { go(Page.APP) }
         Item(Icons.Filled.Info, "Giới thiệu", "NextPult làm gì và bảo vệ dữ liệu ra sao") { go(Page.ABOUT) }
+        Item(Icons.Filled.Refresh, "Cập nhật ứng dụng", "Tải bản mới từ GitHub") { checkForUpdate(activity) }
         Item(Icons.Filled.Share, "Mã nguồn trên GitHub", "longhangoc/NextPult") { activity.browse(SOURCE) }
         Item(Icons.AutoMirrored.Filled.List, "Thư viện đi kèm", "Mã nguồn mở và dịch vụ đang dùng") { go(Page.LIBRARIES) }
     }

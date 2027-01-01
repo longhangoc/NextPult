@@ -10,10 +10,22 @@ android {
         applicationId = "io.github.longhangoc.nextpult"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.14"
+        versionCode = 15
+        versionName = "0.15"
     }
     buildFeatures { compose = true }
+    // Release builds are signed with the key given by the release workflow; Android only
+    // installs an update signed with the same key as the app already there.
+    val keystore = System.getenv("KEYSTORE_FILE")
+    if (keystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "nextpult"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

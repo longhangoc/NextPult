@@ -22,6 +22,7 @@ class Receiver : FirebaseMessagingService() {
             return
         }
         if (sending) {
+            if (msg is Msg.Welcome) store.peerName = msg.name
             if (msg is Msg.Reply) {
                 val lowered = message.originalPriority == RemoteMessage.PRIORITY_HIGH &&
                     message.priority != RemoteMessage.PRIORITY_HIGH
@@ -44,9 +45,13 @@ class Receiver : FirebaseMessagingService() {
                 runCatching { file.writeBytes(Base64.getDecoder().decode(msg.data)) }
                 store.changed()
             }
-            is Msg.Hello -> store.peerToken = msg.token
+            is Msg.Hello -> {
+                store.peerToken = msg.token
+                store.peerName = msg.name.ifEmpty { null }
+                sendNow(this, "welcome", Msg.Welcome(deviceName(this))) // tells the sender it worked
+            }
             is Msg.Result -> if (msg.ok) History.status(this, msg.rid, "sent", msg.reason) else replyFailed(this, msg.rid, msg.reason)
-            is Msg.Reply -> Unit // only the sending phone acts on replies
+            is Msg.Reply, is Msg.Welcome -> Unit // only the sending phone acts on these
         }
     }
 

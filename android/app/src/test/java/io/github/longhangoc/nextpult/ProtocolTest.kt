@@ -15,7 +15,7 @@ class ProtocolTest {
     private val note = Msg.Note("0|pkg|1", "com.zing.zalo", "Zalo", "Mẹ", "Ăn cơm chưa 🍚", true)
 
     @Test fun everyMessageRoundTrips() {
-        val all = listOf(note, Msg.Icon("a.b", "AAAA"), Msg.Hello("tok:en"), Msg.Reply("id", "Mẹ", "r1", "dạ rồi", 5L), Msg.Result("r1", false, "thông báo gốc không còn"))
+        val all = listOf(note, Msg.Icon("a.b", "AAAA"), Msg.Hello("tok:en", "Pixel 7a"), Msg.Welcome("Xiaomi 17 Pro"), Msg.Reply("id", "Mẹ", "r1", "dạ rồi", 5L), Msg.Result("r1", false, "thông báo gốc không còn"))
         for (m in all) assertEquals(m, open(seal(m, key), key))
         assertNotEquals(seal(note, key), seal(note, key))
     }
@@ -158,5 +158,22 @@ class ProtocolTest {
         assertEquals(3, keys.toSet().size)
         // Newest first: a new row goes in front and must not rename the ones already shown.
         assertEquals(keys, rowKeys(listOf(entry(note.copy(text = "c"), 9)) + old).drop(1))
+    }
+
+    @Test fun versionsCompareByNumberNotText() {
+        assertTrue(isNewer("v0.15", "0.14"))
+        assertTrue(isNewer("v0.100", "0.99"))
+        assertTrue(isNewer("1.0", "0.15"))
+        for (tag in listOf("v0.14", "v0.9", "v0.14.0", "", "vX", "nightly")) assertFalse(tag, isNewer(tag, "0.14"))
+    }
+
+    @Test fun releaseNeedsAnApkFromGitHub() {
+        fun json(url: String, name: String = "nextpult.apk") =
+            """{"tag_name":"v0.15","assets":[{"name":"notes.txt","browser_download_url":"https://github.com/x"},{"name":"$name","browser_download_url":"$url"}]}"""
+        val good = "https://github.com/longhangoc/NextPult/releases/download/v0.15/nextpult.apk"
+        assertEquals(Release("v0.15", good), parseRelease(json(good)))
+        for (bad in listOf(json(good.replace("https", "http")), json("https://evil.example/a.apk"), json(good, "a.zip"), "{}", "")) {
+            assertNull(bad, parseRelease(bad))
+        }
     }
 }

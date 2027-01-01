@@ -12,6 +12,7 @@ import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.work.BackoffPolicy
@@ -106,10 +107,14 @@ private fun sendIcon(context: Context, pkg: String, pairing: Pairing) {
     }
 }
 
+/** The name the owner gave this phone, or its model. */
+fun deviceName(context: Context): String =
+    Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
+
 /** Tells the receiver where to send replies. */
 fun sendHello(context: Context) {
     if (FirebaseApp.getApps(context).isEmpty() || Store(context).pairing == null) return
-    FirebaseMessaging.getInstance().token.addOnSuccessListener { enqueue(context, "hello", Msg.Hello(it)) }
+    FirebaseMessaging.getInstance().token.addOnSuccessListener { enqueue(context, "hello", Msg.Hello(it, deviceName(context))) }
 }
 
 @Synchronized
@@ -273,6 +278,7 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
                 if (store.target()?.token == pairing.token) {
                     if (store.role == "send") {
                         store.pairing = null
+                        store.peerName = null
                         store.error("Máy nhận đã đổi mã. Hãy ghép đôi lại")
                         applicationContext.show("unpaired", "NextPult đã ngừng gửi", "Mở app và quét lại mã trên máy nhận.")
                     } else {

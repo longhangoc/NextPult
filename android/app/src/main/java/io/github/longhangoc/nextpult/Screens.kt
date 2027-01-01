@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
@@ -55,6 +56,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -81,6 +83,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
@@ -290,6 +293,15 @@ private fun Status(activity: MainActivity, tick: Int) {
     val blocked = remember(tick) {
         !activity.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     }
+    val peer = remember(tick) { store.peerName }
+    val connection = remember(tick) {
+        when {
+            peer != null -> "Đã kết nối với $peer"
+            store.role == "send" && store.pairing != null -> "Đang chờ máy nhận xác nhận"
+            store.peerToken != null -> "Đã kết nối với máy gửi"
+            else -> "Chưa ghép đôi"
+        }
+    }
     val healthy = error == null && !blocked
     Row(verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(healthy, label = "health") { ok ->
@@ -303,7 +315,7 @@ private fun Status(activity: MainActivity, tick: Int) {
         Spacer(Modifier.width(12.dp))
         Column {
             Text(
-                if (store.role == "send") "Máy gửi" else "Máy nhận",
+                connection,
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
@@ -448,7 +460,9 @@ private fun Send(activity: MainActivity, tick: Int) {
             }
             Section {
                 Text("Đã ghép đôi qua ${pairing.url}")
-                val count = remember(tick) { store.allowedApps.size }
+                val allowed = remember(tick) { store.allowedApps }
+                val count = allowed.size
+                SelectedApps(activity, allowed) { picking = true }
                 ActionButton(Icons.AutoMirrored.Filled.List, "Chọn ứng dụng được chuyển ($count)") { picking = true }
                 ActionButton(Icons.AutoMirrored.Filled.Send, "Gửi thử") {
                     sendHello(activity)
@@ -458,6 +472,34 @@ private fun Send(activity: MainActivity, tick: Int) {
         }
     }
     if (picking) AppPicker(activity) { picking = false }
+}
+
+private fun appIcon(activity: MainActivity, pkg: String): ImageBitmap? = runCatching {
+    val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+    activity.packageManager.getApplicationIcon(pkg).run {
+        setBounds(0, 0, 96, 96)
+        draw(Canvas(bitmap))
+    }
+    bitmap.asImageBitmap()
+}.getOrNull()
+
+@Composable
+private fun SelectedApps(activity: MainActivity, allowed: Set<String>, onClick: () -> Unit) {
+    val icons by produceState(emptyList<Pair<String, ImageBitmap>>(), allowed) {
+        value = withContext(Dispatchers.IO) {
+            allowed.sorted().mapNotNull { pkg -> appIcon(activity, pkg)?.let { pkg to it } }
+        }
+    }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(icons, key = { it.first }) { (pkg, icon) ->
+            val name = remember(pkg) {
+                runCatching {
+                    activity.packageManager.getApplicationInfo(pkg, 0).loadLabel(activity.packageManager).toString()
+                }.getOrDefault(pkg)
+            }
+            Image(icon, name, Modifier.animateItem().size(44.dp).clip(CircleShape).clickable(onClick = onClick))
+        }
+    }
 }
 
 @Composable
@@ -498,8 +540,13 @@ private fun AppPicker(activity: MainActivity, close: () -> Unit) {
                             Modifier.fillMaxWidth().clickable { chosen = if (on) chosen - pkg else chosen + pkg },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val icon by produceState<ImageBitmap?>(null, pkg) {
+                                value = withContext(Dispatchers.IO) { appIcon(activity, pkg) }
+                            }
+                            Box(Modifier.size(40.dp)) { icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                            Spacer(Modifier.width(12.dp))
+                            Text(name, Modifier.weight(1f))
                             Checkbox(on, { chosen = if (it) chosen + pkg else chosen - pkg })
-                            Text(name)
                         }
                     }
                 }

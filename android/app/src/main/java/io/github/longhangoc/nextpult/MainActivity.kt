@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         if (pairing == null && (changed || url != store.workerUrl)) store.key = null // must pair again
         if (pairing != null) {
             store.error(null)
+            store.peerName = null
             store.pairing = pairing
         }
         store.prefs.edit().putString("url", url).putString("firebase", config).commit()
@@ -121,6 +122,19 @@ class MainActivity : ComponentActivity() {
         if (pairing != null) sendHello(this)
         connected++
         tick++
+    }
+
+    /** Runs [work] off the main thread with the progress bar up, and reports a failure. */
+    fun runBusy(work: () -> Unit) {
+        if (busy) return
+        busy = true
+        thread {
+            val result = runCatching(work)
+            runOnUiThread {
+                busy = false
+                result.onFailure { message = "Không cập nhật được: ${it.message}" }
+            }
+        }
     }
 
     fun scan(onCode: (String) -> Unit) {

@@ -26,8 +26,14 @@ class Store(context: Context) {
         get() = string("key")?.let { Base64.getDecoder().decode(it) }
         set(v) {
             put("key", v?.let { Base64.getEncoder().encodeToString(it) })
-            if (v == null) peerToken = null
+            if (v == null) {
+                peerToken = null
+                peerName = null
+            }
         }
+    var peerName: String? // the other phone, once it has answered
+        get() = string("peerName")
+        set(v) = put("peerName", v)
     var peerToken: String? // the sender's FCM token, learned by the receiver
         get() = string("peer")
         set(v) = put("peer", v)
