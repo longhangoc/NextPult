@@ -2,7 +2,6 @@ package io.github.longhangoc.nextpult
 
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import org.json.JSONObject
 import java.io.IOException
 
@@ -45,18 +44,6 @@ fun googleFails(context: Context, store: Store) {
     if (store.bypass) return
     store.bypass = true
     context.show("google", context.getString(R.string.bypass_title), context.getString(R.string.bypass_text), quiet = true)
-}
-
-/**
- * Asks Google Play services to test its connection now, which makes it notice a dead one and reconnect.
- * Not a documented way, so it may do nothing. HyperOS in particular lets that connection die unnoticed.
- */
-fun nudgeGoogle(context: Context) {
-    for (name in listOf("GTALK_HEARTBEAT", "MCS_HEARTBEAT")) {
-        runCatching {
-            context.sendBroadcast(Intent("com.google.android.intent.action.$name").setPackage("com.google.android.gms"))
-        }
-    }
 }
 
 fun googleWorks(context: Context, store: Store) {

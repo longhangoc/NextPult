@@ -61,8 +61,8 @@ class Watchdog : BroadcastReceiver() {
         val done = goAsync()
         thread {
             try {
-                nudgeGoogle(context)
-                fetchInbox(context)
+                // Nothing late in the inbox: the sender is silent, not Google, so there is nothing to wake.
+                if (fetchInbox(context) != 200 || store.bypass) nudgeGoogle(context)
                 val lost = System.currentTimeMillis() - store.senderSeen
                 if (lost >= LOST_AFTER && store.toldLost != store.senderSeen) {
                     store.toldLost = store.senderSeen

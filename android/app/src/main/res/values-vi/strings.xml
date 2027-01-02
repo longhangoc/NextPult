@@ -74,7 +74,7 @@
     <string name="lost_text">Không có tín hiệu từ %1$s quá %2$d phút. Kiểm tra pin và mạng của cả hai máy.</string>
     <string name="lost_title">Máy gửi mất liên lạc</string>
     <string name="need_access">Thiếu quyền đọc thông báo. Nếu bị chặn: Thông tin ứng dụng → ⋮ → Cho phép cài đặt bị hạn chế.</string>
-    <string name="need_background">Để gửi và nhận trả lời khi app đã đóng. Xiaomi, Oppo, Vivo cần bật thêm Tự khởi chạy.</string>
+    <string name="need_background">Để tin nhắn và trả lời vẫn tới khi app đã đóng. Xiaomi, Oppo, Vivo cần bật thêm Tự khởi chạy.</string>
     <string name="new_version">Có phiên bản mới</string>
     <string name="no_apk">bản phát hành không có file APK</string>
     <string name="no_listener">máy gửi chưa đọc được thông báo</string>
@@ -223,4 +223,10 @@
     <string name="inbox_on">Trong lúc chờ, NextPult lấy tin từ máy chủ của bạn.</string>
     <string name="inbox_missing">Máy chủ của bạn chưa có hộp thư dự phòng. Hãy triển khai bản mới theo README trên GitHub để vẫn nhận được tin khi Google không chuyển.</string>
     <string name="check_fixed">Google vừa không chuyển được tin tới máy này, nhưng NextPult đã nối lại được. Giờ tin tới bình thường.</string>
+    <string name="need_free">HyperOS có thể đóng băng NextPult khi tắt màn hình. Hãy chọn Không hạn chế trong phần pin.</string>
+    <string name="need_autostart">HyperOS đang tắt Tự khởi chạy của NextPult, nên tin có thể không tới khi app đã đóng.</string>
+    <string name="open_autostart">Mở Tự khởi chạy</string>
+    <string name="need_store">Có thể HyperOS đang chặn mạng của Google. Hãy đặt pin của Cửa hàng Google Play thành Không hạn chế.</string>
+    <string name="open_battery">Mở cài đặt pin</string>
+    <string name="google_frozen">HyperOS đang được phép đóng băng Dịch vụ Google Play khi tắt màn hình, nhiều khả năng đây là nguyên nhân. Android không cho NextPult tự sửa chỗ này.</string>
 </resources>

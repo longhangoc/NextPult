@@ -431,4 +431,10 @@ class ProtocolTest {
         val list = listOf(note, note.copy(id = "k2"), Msg.Gone("k1"), note.copy(text = "y"))
         assertEquals(listOf(true, false, false, false), list.indices.map { goneLater(list, it) })
     }
+
+    @Test
+    fun readsTheListOfAppsHyperOsLeavesAlone() {
+        assertEquals(setOf("com.android.vending", "a.b"), parseApps("com.android.vending, a.b,,"))
+        assertEquals(emptySet<String>(), parseApps(""))
+    }
 }

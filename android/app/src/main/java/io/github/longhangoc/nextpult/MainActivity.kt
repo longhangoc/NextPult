@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 fetchInbox(applicationContext)
+                if (store.bypass) nudgeGoogle(applicationContext)
                 while (true) {
                     delay(15_000)
                     if (store.bypass) fetchInbox(applicationContext)
@@ -183,6 +184,8 @@ class MainActivity : ComponentActivity() {
     fun openAppInfo(pkg: String) =
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
 
+    fun hasApp(pkg: String) = runCatching { packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+
     fun appName(pkg: String) =
         runCatching { packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString() }.getOrDefault(pkg)
 
@@ -190,6 +193,15 @@ class MainActivity : ComponentActivity() {
 
     fun openBatteryRequest() =
         startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+
+    fun openAutostart() {
+        if (!openAny(autostartPage())) openAppInfo(packageName)
+    }
+
+    /** Where HyperOS has "No restrictions" for an app. */
+    fun openHyperBattery(pkg: String) {
+        if (!openAny(batteryPage(pkg, appName(pkg)))) openAppInfo(pkg)
+    }
 
     fun openNotificationSettings() =
         startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))

@@ -428,7 +428,28 @@ private fun Receive(activity: MainActivity, tick: Int, onGuide: () -> Unit) {
             ServerForm(activity, url.orEmpty())
         } else if (!paired) {
             PairingCode(activity, tick, url!!)
+        } else {
+            Background(activity, tick)
+            val netBlocked = remember(tick) { store.bypass && neverFrozen(activity)?.contains(PLAY_STORE) == false && activity.hasApp(PLAY_STORE) }
+            if (netBlocked) {
+                Needed(ImageVector.vectorResource(R.drawable.ic_battery), R.string.need_store, R.string.open_battery) { activity.openHyperBattery(PLAY_STORE) }
+            }
         }
+    }
+}
+
+/** What either phone needs to keep working while the app is closed. */
+@Composable
+private fun Background(activity: MainActivity, tick: Int) {
+    val battery = ImageVector.vectorResource(R.drawable.ic_battery)
+    val limited = remember(tick) { !activity.ignoresBatteryLimits() }
+    val freezes = remember(tick) { neverFrozen(activity)?.contains(activity.packageName) == false }
+    when {
+        limited -> Needed(battery, R.string.need_background, R.string.allow_background) { activity.openBatteryRequest() }
+        freezes -> Needed(battery, R.string.need_free, R.string.open_battery) { activity.openHyperBattery(activity.packageName) }
+    }
+    if (remember(tick) { autostartOff(activity) }) {
+        Needed(Icons.Filled.Warning, R.string.need_autostart, R.string.open_autostart) { activity.openAutostart() }
     }
 }
 
@@ -491,13 +512,10 @@ private fun Send(activity: MainActivity, tick: Int) {
             ActionButton(ImageVector.vectorResource(R.drawable.ic_qr), stringResource(R.string.scan_receiver), main = true) { activity.pair() }
         } else {
             val reads = remember(tick) { activity.canReadNotifications() }
-            val unrestricted = remember(tick) { activity.ignoresBatteryLimits() }
             if (!reads) {
                 Needed(Icons.Filled.Lock, R.string.need_access, R.string.grant_access) { activity.openListenerSettings() }
             }
-            if (!unrestricted) {
-                Needed(ImageVector.vectorResource(R.drawable.ic_battery), R.string.need_background, R.string.allow_background) { activity.openBatteryRequest() }
-            }
+            Background(activity, tick)
             // Without this the messaging app has about 30 seconds of network per reply while the phone sleeps.
             val limited = remember(tick) { store.replyApps.filter { it in store.allowedApps && !activity.ignoresBatteryLimits(it) }.sorted() }
             if (limited.isNotEmpty()) {

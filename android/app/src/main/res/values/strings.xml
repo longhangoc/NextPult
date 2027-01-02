@@ -75,7 +75,7 @@
     <string name="lost_text">No signal from %1$s for over %2$d minutes. Check the battery and network of both phones.</string>
     <string name="lost_title">Lost contact with the sender</string>
     <string name="need_access">Notification access is missing. If it is blocked: App info → ⋮ → Allow restricted settings.</string>
-    <string name="need_background">Needed to send and get replies while the app is closed. On Xiaomi, Oppo and Vivo also turn on Autostart.</string>
+    <string name="need_background">So messages and replies keep coming while the app is closed. Xiaomi, Oppo and Vivo also need Autostart.</string>
     <string name="new_version">New version available</string>
     <string name="no_apk">the release has no APK file</string>
     <string name="no_listener">the sender cannot read notifications yet</string>
@@ -224,4 +224,10 @@
     <string name="inbox_on">Until then, NextPult gets messages from your server.</string>
     <string name="inbox_missing">Your server has no backup inbox yet. Deploy the new version from the README on GitHub to get messages even when Google does not deliver them.</string>
     <string name="check_fixed">Google was not delivering to this phone, but NextPult got it to reconnect. Messages come through again.</string>
+    <string name="need_free">HyperOS may freeze NextPult while the screen is off. Set its battery use to No restrictions.</string>
+    <string name="need_autostart">HyperOS has Autostart switched off for NextPult, so messages may not arrive while the app is closed.</string>
+    <string name="open_autostart">Open Autostart</string>
+    <string name="need_store">HyperOS may be blocking Google’s network. Set the battery use of Google Play Store to No restrictions.</string>
+    <string name="open_battery">Open battery settings</string>
+    <string name="google_frozen">HyperOS is free to freeze Google Play services while the screen is off, which is the likely cause. Android does not let NextPult change that.</string>
 </resources>
