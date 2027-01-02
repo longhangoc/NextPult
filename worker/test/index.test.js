@@ -1,7 +1,8 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import worker from '../src/index.js';
+import { DatabaseSync } from 'node:sqlite';
+import worker, { Inbox } from '../src/index.js';
 
 const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -85,4 +86,85 @@ test('home page shows QR and deep link, unknown path is 404', async () => {
   assert.match(html, /<svg/);
   assert.match(html, /nextpult:\/\/setup\?url=https%3A%2F%2Fw\.example/);
   assert.equal((await get('/nope')).status, 404);
+});
+
+// The Durable Object's SQL interface, over Node's own SQLite.
+const inboxes = () => {
+  const made = new Map();
+  const make = () => {
+    const db = new DatabaseSync(':memory:');
+    const storage = {
+      alarm: null,
+      sql: {
+        exec: (query, ...values) => {
+          const rows = db.prepare(query).all(...values);
+          return { toArray: () => rows, one: () => rows[0] };
+        },
+      },
+      getAlarm: async () => storage.alarm,
+      setAlarm: async (at) => { storage.alarm = at; },
+    };
+    return { storage, object: new Inbox({ storage }) };
+  };
+  return {
+    made,
+    getByName: (name) => {
+      if (!made.has(name)) made.set(name, make());
+      return { fetch: (url, init) => made.get(name).object.fetch(new Request(url, init)) };
+    },
+  };
+};
+const inbox = async (body, e) => {
+  const res = await worker.fetch(new Request('https://w.example/inbox', { method: 'POST', body: JSON.stringify(body) }), e);
+  return res.status === 200 ? (await res.json()).mail : res.status;
+};
+const sealed = (i) => `${String(i).padStart(16, '0')}rest`;
+
+test('inbox keeps what Google accepted, in order, until it is fetched', async () => {
+  const e = env({ INBOX: inboxes() });
+  for (const i of [1, 2, 2, 3]) await post({ token: 't', payload: sealed(i), box: 'b' }, e); // 2 was retried
+  await post({ token: 't', payload: sealed(9), box: 'other' }, e);
+  const mail = await inbox({ box: 'b', after: 0 }, e);
+  assert.deepEqual(mail.map((m) => m.payload), [1, 2, 3].map(sealed));
+  assert.ok(mail.every((m) => m.age >= 0 && m.age < 5000));
+  assert.deepEqual((await inbox({ box: 'b', after: mail[1].n }, e)).map((m) => m.payload), [sealed(3)]);
+  assert.equal((await inbox({ box: 'b', after: 0 }, e)).length, 1); // fetched ones are gone
+});
+
+test('inbox stores nothing Google refused, and only when asked', async () => {
+  const e = env({ INBOX: inboxes() });
+  await post({ token: 't', payload: sealed(1) }, e);
+  fcmReply = () => Response.json({ error: {} }, { status: 500 });
+  await post({ token: 't', payload: sealed(2), box: 'b' }, e);
+  assert.equal(e.INBOX.made.size, 0);
+});
+
+test('a broken inbox does not fail the message', async () => {
+  const e = env({ INBOX: { getByName: () => ({ fetch: async () => { throw new Error('down'); } }) } });
+  assert.equal((await post({ token: 't', payload: 'a', box: 'b' }, e)).status, 200);
+});
+
+test('inbox forgets after a day', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
+  const e = env({ INBOX: inboxes() });
+  const hour = 3_600_000;
+  await post({ token: 't', payload: sealed(1), box: 'b' }, e);
+  const { storage, object } = e.INBOX.made.get('b');
+  assert.equal(storage.alarm, Date.now() + 24 * hour);
+  t.mock.timers.tick(23 * hour);
+  await post({ token: 't', payload: sealed(2), box: 'b' }, e);
+  t.mock.timers.tick(hour + 1);
+  await object.alarm();
+  assert.deepEqual((await inbox({ box: 'b', after: 0 }, e)).map((m) => m.payload), [sealed(2)]);
+  assert.ok(storage.alarm > Date.now());
+});
+
+test('inbox rejects bad input and is absent on an old setup', async () => {
+  const e = env({ INBOX: inboxes() });
+  for (const body of [null, {}, { box: 'b' }, { box: 'b', after: -1 }, { box: 'b', after: '0' }, { box: 'x'.repeat(65), after: 0 }]) {
+    assert.equal(await inbox(body, e), 400, JSON.stringify(body));
+  }
+  assert.equal((await post({ token: 't', payload: 'a', box: 1 }, e)).status, 400);
+  assert.equal(await inbox({ box: 'b', after: 0 }, env()), 404);
+  assert.equal(await inbox({ box: 'b', after: 0 }, env({ INBOX: inboxes(), LIMITER: { limit: async () => ({ success: false }) } })), 429);
 });

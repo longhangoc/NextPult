@@ -45,6 +45,10 @@ Check: `https://<worker>/config` shows `projectId`, `appId`, `apiKey` and `sende
 
 Anyone who knows the Worker address can use it, so do not publish it.
 
+The Worker keeps an encrypted copy of each message for about a day at most. When Google stops delivering to the receiver, which happens on some phones, the app gets the messages from there instead.
+
+**Deployed before version 1.1?** That inbox needs the new Worker code. In the repository the button made for you, replace `src/index.js` and `wrangler.jsonc` with the ones from [`worker/`](worker) and commit; keep your own `name` in `wrangler.jsonc`. Your secrets stay. Until then everything else keeps working.
+
 ## 3. Pair the two phones
 1. **Receiver:** open the app, choose **Receive notifications**, then scan the code on `https://<worker>/` or type the address.
 2. **Sender:** open the app, choose **Send notifications**, and scan the code shown on the receiver.

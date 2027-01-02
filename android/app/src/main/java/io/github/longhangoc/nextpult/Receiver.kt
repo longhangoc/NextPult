@@ -17,11 +17,13 @@ class Receiver : FirebaseMessagingService() {
         val sending = store.role == "send"
         if (!sending && store.role != "recv") return
         val key = (if (sending) store.pairing?.key else store.key) ?: return
-        val msg = message.data["payload"]?.let { open(it, key) }
+        val payload = message.data["payload"]
+        val msg = payload?.let { open(it, key) }
         if (msg == null) {
             store.error(getString(R.string.undecryptable))
             return
         }
+        if (!sending) googleWorks(this, store)
         if (msg is Msg.Check) { // our own, so it says nothing about the other phone
             checks[msg.id]?.countDown()
             return
@@ -35,44 +37,59 @@ class Receiver : FirebaseMessagingService() {
             }
             return
         }
-        store.senderSeen = System.currentTimeMillis()
-        when (msg) {
-            is Msg.Note -> {
-                if (msg.call) showCall("${msg.id}#call", msg.title, msg.text, msg.app, msg.pkg) else show(
-                    "${msg.id}#${System.currentTimeMillis()}", // one notification per message
-                    msg.title, msg.text, msg.app, msg.pkg,
-                    replyTo = msg.id.takeIf { msg.canReply && store.peerToken != null }, chat = msg.canReply,
-                )
-                History.add(this, entry(msg, System.currentTimeMillis()))
-                store.error(null)
-                store.event(getString(R.string.event_received))
-            }
-            // shortcut: shows nothing; if FCM ever lowers our priority, repost the status here.
-            is Msg.Gone -> {
-                val manager = getSystemService(NotificationManager::class.java)
-                goneTags(manager.activeNotifications.mapNotNull { it.tag }, msg.id).forEach { manager.cancel(it, 0) }
-            }
-            is Msg.Ping -> onPing(this, msg)
-            is Msg.Icon -> History.icon(this, msg.pkg)?.let { file ->
-                runCatching { file.writeBytes(Base64.getDecoder().decode(msg.data)) }
-                store.changed()
-            }
-            is Msg.Hello -> {
-                store.peerToken = msg.token
-                store.peerName = msg.name.ifEmpty { null }
-                sendNow(this, "welcome", Msg.Welcome(deviceName(this))) // tells the sender it worked
-            }
-            is Msg.Result -> if (msg.ok) {
-                History.status(this, msg.rid, if (msg.confirmed) "sent" else "passed", msg.reason)
-            } else {
-                replyFailed(this, msg.rid, msg.reason)
-            }
-            is Msg.Reply, is Msg.Welcome, is Msg.Check -> Unit // for the sending phone, or handled above
-        }
+        store.pushSeen = System.currentTimeMillis()
+        if (store.claim(payload)) receive(this, msg, message.sentTime.takeIf { it > 0 } ?: store.pushSeen)
     }
 
     override fun onNewToken(token: String) {
         if (Store(this).role == "send") sendHello(this)
+    }
+}
+
+/** Handles a message from the sender, sent at [at], on the receiving phone. [read]: seen over there meanwhile. */
+fun receive(context: Context, msg: Msg, at: Long, read: Boolean = false) {
+    val store = Store(context)
+    val now = System.currentTimeMillis()
+    val sent = minOf(at, now)
+    store.senderSeen = maxOf(store.senderSeen, sent)
+    when (msg) {
+        is Msg.Note -> {
+            if (read) {
+                // Only the history needs it.
+            } else if (msg.call && now - sent < LATE) { // an old call must not ring
+                context.showCall("${msg.id}#call", msg.title, msg.text, msg.app, msg.pkg)
+            } else {
+                context.show(
+                    "${msg.id}#${System.nanoTime()}", // one notification per message
+                    msg.title, msg.text, msg.app, msg.pkg,
+                    replyTo = msg.id.takeIf { msg.canReply && store.peerToken != null }, chat = msg.canReply,
+                )
+            }
+            History.add(context, entry(msg, sent))
+            store.error(null)
+            store.event(context.getString(R.string.event_received))
+        }
+        // shortcut: shows nothing; if FCM ever lowers our priority, repost the status here.
+        is Msg.Gone -> {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            goneTags(manager.activeNotifications.mapNotNull { it.tag }, msg.id).forEach { manager.cancel(it, 0) }
+        }
+        is Msg.Ping -> onPing(context, msg)
+        is Msg.Icon -> History.icon(context, msg.pkg)?.let { file ->
+            runCatching { file.writeBytes(Base64.getDecoder().decode(msg.data)) }
+            store.changed()
+        }
+        is Msg.Hello -> {
+            store.peerToken = msg.token
+            store.peerName = msg.name.ifEmpty { null }
+            sendNow(context, "welcome", Msg.Welcome(deviceName(context))) // tells the sender it worked
+        }
+        is Msg.Result -> if (msg.ok) {
+            History.status(context, msg.rid, if (msg.confirmed) "sent" else "passed", msg.reason)
+        } else {
+            replyFailed(context, msg.rid, msg.reason)
+        }
+        is Msg.Reply, is Msg.Welcome, is Msg.Check -> Unit // not for the receiving phone
     }
 }
 
@@ -86,6 +103,7 @@ fun sendReply(context: Context, id: String, title: String, text: String) {
         return
     }
     sendNow(context, "reply:${reply.rid}", reply, rid = reply.rid)
+    if (Store(context).bypass) Watchdog.schedule(context, 20_000) // the result will not come through Google
 }
 
 fun replyFailed(context: Context, rid: String, reason: String = "") {

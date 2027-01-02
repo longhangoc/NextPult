@@ -5,6 +5,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -400,5 +401,34 @@ class ProtocolTest {
         assertEquals(Fault.PHONE, fault(410, back = false)) // Google no longer knows this phone
         assertEquals(Fault.GOOGLE, fault(502, back = false))
         assertEquals(Fault.SERVER, fault(null, back = false))
+    }
+
+    @Test fun bothPhonesFindTheSameInboxAndNobodyElse() {
+        val key = ByteArray(32) { 1 }
+        assertEquals(boxOf(key), boxOf(key.copyOf()))
+        assertFalse(boxOf(key) == boxOf(ByteArray(32) { 2 }))
+        assertTrue(boxOf(key).matches(Regex("[A-Za-z0-9_-]{43}"))) // the server takes up to 64
+        assertFalse(boxOf(key).contains(Base64.getUrlEncoder().withoutPadding().encodeToString(key)))
+    }
+
+    @Test fun aMessageIsTakenOnce() {
+        val a = "a".repeat(16)
+        val b = "b".repeat(16)
+        val once = withSeen("", a + "payload", 2)!!
+        assertNull(withSeen(once, a + "payload", 2))
+        val full = withSeen(withSeen(once, b, 2)!!, "c".repeat(16), 2)!!
+        assertNull(withSeen(full, b, 2))
+        assertNotNull(withSeen(full, a, 2)) // the oldest is forgotten
+    }
+
+    @Test fun inboxAnswerIsRead() {
+        assertEquals(listOf(Mail(3, "p", 9)), parseMail("""{"mail":[{"n":3,"payload":"p","age":9}]}"""))
+        for (bad in listOf("", "{}", "[]", """{"mail":[{"n":3}]}""")) assertNull(bad, parseMail(bad))
+    }
+
+    @Test fun whatWasReadOnTheSenderMeanwhileStaysQuiet() {
+        val note = Msg.Note("k1", "p", "A", "Lan", "x", true)
+        val list = listOf(note, note.copy(id = "k2"), Msg.Gone("k1"), note.copy(text = "y"))
+        assertEquals(listOf(true, false, false, false), list.indices.map { goneLater(list, it) })
     }
 }

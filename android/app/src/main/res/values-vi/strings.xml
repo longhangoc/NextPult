@@ -101,7 +101,7 @@
     <string name="pairing_qr">Mã QR ghép đôi</string>
     <string name="permissions">Quyền</string>
     <string name="privacy">Quyền riêng tư</string>
-    <string name="privacy_e2e">Nội dung được mã hoá đầu cuối bằng khoá chỉ hai máy có. Tin đi qua máy chủ của chính bạn (Cloudflare Worker và Firebase).</string>
+    <string name="privacy_e2e">Nội dung được mã hoá đầu cuối bằng khoá chỉ hai máy có. Tin đi qua máy chủ của chính bạn (Cloudflare Worker và Firebase). Máy chủ giữ bản đã mã hoá tối đa khoảng một ngày, phòng khi Google không chuyển được.</string>
     <string name="privacy_history">Lịch sử chỉ nằm trên máy nhận, không được sao lưu.</string>
     <string name="ready_to_install">NextPult %1$s đã sẵn sàng để cài đặt.</string>
     <string name="receiver_changed">Máy nhận đã đổi mã. Hãy ghép đôi lại</string>
@@ -217,5 +217,10 @@
     <string name="check_sender">Máy này nhận tin bình thường, nhưng lâu rồi chưa có tín hiệu từ %1$s.\n\nHãy xem máy đó: có đang bật, có mạng, và NextPult có được chạy nền không?</string>
     <string name="check_server">Không liên lạc được với máy chủ của bạn.\n\nKiểm tra mạng của máy này. Nếu vẫn vào được trang khác, hãy kiểm tra máy chủ.</string>
     <string name="check_google">Máy chủ vẫn chạy, nhưng Google không nhận tin.\n\nThử lại sau vài phút. Nếu vẫn lỗi, kiểm tra khoá tài khoản dịch vụ trên máy chủ.</string>
-    <string name="check_phone">Máy chủ vẫn chạy, nhưng máy này không nhận được tin từ Google.\n\nThử lần lượt:\n1. Tắt rồi bật lại Wi-Fi, tắt VPN nếu có.\n2. Khởi động lại máy.\n3. Cho phép Dịch vụ Google Play và NextPult chạy nền.\n\nTin được Google giữ tối đa 24 giờ và sẽ tới muộn.</string>
+    <string name="check_phone">Máy chủ vẫn chạy, nhưng máy này không nhận được tin từ Google.\n\nThử lần lượt:\n1. Tắt rồi bật lại Wi-Fi, tắt VPN nếu có.\n2. Khởi động lại máy.\n3. Cho phép Dịch vụ Google Play và NextPult chạy nền.</string>
+    <string name="bypass_title">Google không chuyển tin tới máy này</string>
+    <string name="bypass_text">NextPult đang lấy tin từ máy chủ của bạn, trễ khoảng 15 đến 25 phút, hoặc vài giây khi đang mở app. Để sửa, hãy tắt rồi bật lại Wi-Fi.</string>
+    <string name="inbox_on">Trong lúc chờ, NextPult lấy tin từ máy chủ của bạn.</string>
+    <string name="inbox_missing">Máy chủ của bạn chưa có hộp thư dự phòng. Hãy triển khai bản mới theo README trên GitHub để vẫn nhận được tin khi Google không chuyển.</string>
+    <string name="check_fixed">Google vừa không chuyển được tin tới máy này, nhưng NextPult đã nối lại được. Giờ tin tới bình thường.</string>
 </resources>

@@ -361,8 +361,10 @@ private fun Status(activity: MainActivity, tick: Int) {
     }
     val peer = remember(tick) { store.peerName }
     val quiet = remember(tick) { store.senderQuiet() }
+    val bypass = remember(tick) { store.role == "recv" && store.bypass }
     val connection = remember(tick) {
         when {
+            bypass -> activity.getString(R.string.bypass_title)
             quiet -> activity.getString(R.string.sender_quiet, peer ?: activity.getString(R.string.the_sender))
             peer != null -> activity.getString(R.string.connected_to, peer)
             store.role == "send" && store.pairing != null -> activity.getString(R.string.waiting_receiver)
@@ -370,7 +372,7 @@ private fun Status(activity: MainActivity, tick: Int) {
             else -> activity.getString(R.string.not_paired)
         }
     }
-    val healthy = error == null && !blocked && !quiet
+    val healthy = error == null && !blocked && !quiet && !bypass
     val seen = remember(tick) { store.senderSeen }
     val battery = remember(tick) { store.senderBattery }
     val colors = MaterialTheme.colorScheme
@@ -396,7 +398,8 @@ private fun Status(activity: MainActivity, tick: Int) {
                 }
             }
         }
-        if (quiet) {
+        if (bypass) Text(stringResource(R.string.bypass_text), style = MaterialTheme.typography.bodyMedium)
+        if (quiet || bypass) {
             FilledTonalButton({ activity.checkConnection() }, Modifier.fillMaxWidth(), enabled = !activity.busy) {
                 Text(stringResource(if (activity.busy) R.string.checking else R.string.check_connection))
             }

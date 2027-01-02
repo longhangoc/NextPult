@@ -102,7 +102,7 @@
     <string name="pairing_qr">Pairing QR code</string>
     <string name="permissions">Permissions</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_e2e">Content is end-to-end encrypted with a key only the two phones have. It travels through your own server (Cloudflare Worker and Firebase).</string>
+    <string name="privacy_e2e">Content is end-to-end encrypted with a key only the two phones have. It travels through your own server (Cloudflare Worker and Firebase). The server keeps an encrypted copy for about a day at most, in case Google does not deliver.</string>
     <string name="privacy_history">The history stays on the receiver and is not backed up.</string>
     <string name="ready_to_install">NextPult %1$s is ready to install.</string>
     <string name="receiver_changed">The receiver has a new code. Pair again</string>
@@ -218,5 +218,10 @@
     <string name="check_sender">This phone receives messages normally, but nothing has come from %1$s for a while.\n\nCheck that phone: is it on, online, and is NextPult allowed to run in the background?</string>
     <string name="check_server">Cannot reach your server.\n\nCheck this phone\'s network. If other sites open, check the server.</string>
     <string name="check_google">Your server works, but Google did not accept the message.\n\nTry again in a few minutes. If it keeps failing, check the service account key on the server.</string>
-    <string name="check_phone">Your server works, but this phone is not receiving messages from Google.\n\nTry in this order:\n1. Turn Wi-Fi off and on, and turn off any VPN.\n2. Restart the phone.\n3. Let Google Play services and NextPult run in the background.\n\nMessages wait at Google for up to 24 hours and arrive late.</string>
+    <string name="check_phone">Your server works, but this phone is not receiving messages from Google.\n\nTry in this order:\n1. Turn Wi-Fi off and on, and turn off any VPN.\n2. Restart the phone.\n3. Let Google Play services and NextPult run in the background.</string>
+    <string name="bypass_title">Google is not delivering to this phone</string>
+    <string name="bypass_text">NextPult now gets messages from your server, about 15 to 25 minutes late, or within seconds while the app is open. To fix it, turn Wi-Fi off and on.</string>
+    <string name="inbox_on">Until then, NextPult gets messages from your server.</string>
+    <string name="inbox_missing">Your server has no backup inbox yet. Deploy the new version from the README on GitHub to get messages even when Google does not deliver them.</string>
+    <string name="check_fixed">Google was not delivering to this phone, but NextPult got it to reconnect. Messages come through again.</string>
 </resources>

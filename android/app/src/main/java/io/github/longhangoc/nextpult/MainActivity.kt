@@ -16,8 +16,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.firebase.FirebaseApp
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -49,6 +55,15 @@ class MainActivity : ComponentActivity() {
             checkForUpdateQuietly(this)
         }
         askNotificationPermission()
+        lifecycleScope.launch(Dispatchers.IO) {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                fetchInbox(applicationContext)
+                while (true) {
+                    delay(15_000)
+                    if (store.bypass) fetchInbox(applicationContext)
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -29,17 +29,35 @@ fun probe(self: Pairing, seconds: Long = 20): Fault? {
     }
 }
 
-/** Blocks for up to about 50 seconds; the answer is ready to show. */
+/** Blocks for up to about 75 seconds; the answer is ready to show. */
 fun checkConnection(context: Context): String {
     val store = Store(context)
     val target = store.target() ?: return context.getString(R.string.not_paired)
     val token = runCatching { Tasks.await(FirebaseMessaging.getInstance().token, 15, TimeUnit.SECONDS) }.getOrNull()
-    val fault = if (token == null) Fault.PHONE else probe(Pairing(target.url, token, target.key))
-    return when {
-        fault == Fault.SERVER -> context.getString(R.string.check_server)
-        fault == Fault.GOOGLE -> context.getString(R.string.check_google)
-        fault == Fault.PHONE -> context.getString(R.string.check_phone)
-        store.senderQuiet() -> context.getString(R.string.check_sender, store.peerName ?: context.getString(R.string.the_sender))
-        else -> context.getString(R.string.check_ok)
+    fun test() = if (token == null) Fault.PHONE else probe(Pairing(target.url, token, target.key))
+    val first = test()
+    val fault = if (first == Fault.PHONE) {
+        nudgeGoogle(context)
+        test()
+    } else {
+        first
     }
+    if (fault == Fault.PHONE && store.role == "recv") googleFails(context, store)
+    val answer = context.getString(
+        when {
+            fault == Fault.SERVER -> R.string.check_server
+            fault == Fault.GOOGLE -> R.string.check_google
+            fault == Fault.PHONE -> R.string.check_phone
+            first != null -> R.string.check_fixed
+            store.senderQuiet() -> R.string.check_sender
+            else -> R.string.check_ok
+        },
+        store.peerName ?: context.getString(R.string.the_sender),
+    )
+    val inbox = when (if (fault == Fault.SERVER) null else fetchInbox(context)) {
+        200 -> R.string.inbox_on.takeIf { fault == Fault.PHONE }
+        404 -> R.string.inbox_missing
+        else -> null
+    }
+    return listOfNotNull(answer, inbox?.let(context::getString)).joinToString("\n\n")
 }

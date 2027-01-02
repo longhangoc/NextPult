@@ -31,11 +31,55 @@ async function accessToken(account) {
 
 const isString = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** The last day of sealed messages for one receiving phone, for when Google does not deliver them. */
+export class Inbox {
+  constructor({ storage }) {
+    this.storage = storage;
+    this.sql = storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS mail (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE, payload TEXT, at INTEGER)');
+  }
+
+  async fetch(request) {
+    const { payload, after } = await request.json();
+    const now = Date.now();
+    if (payload !== undefined) {
+      // A payload starts with its nonce, so a message sent again is recognised.
+      this.sql.exec('INSERT OR IGNORE INTO mail (id, payload, at) VALUES (?, ?, ?)', payload.slice(0, 16), payload, now);
+      this.sql.exec('DELETE FROM mail WHERE n <= (SELECT MAX(n) FROM mail) - 1000');
+      if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm(now + DAY);
+      return reply(200);
+    }
+    this.sql.exec('DELETE FROM mail WHERE n <= ?', after);
+    const mail = this.sql.exec('SELECT n, payload, ? - at AS age FROM mail WHERE at > ? ORDER BY n LIMIT 100', now, now - DAY).toArray();
+    return reply(200, { mail });
+  }
+
+  async alarm() {
+    const now = Date.now();
+    this.sql.exec('DELETE FROM mail WHERE at <= ?', now - DAY);
+    const { oldest } = this.sql.exec('SELECT MIN(at) AS oldest FROM mail').one();
+    if (oldest !== null) await this.storage.setAlarm(Math.max(oldest + DAY, now + DAY / 24));
+  }
+}
+
+const askInbox = (env, box, body) => env.INBOX.getByName(box).fetch('https://inbox/', { method: 'POST', body: JSON.stringify(body) });
+
+async function inbox(request, env) {
+  if (!env.INBOX) return reply(404);
+  const allow = async (key) => (await env.LIMITER.limit({ key })).success;
+  if (!(await allow(`ip:${request.headers.get('cf-connecting-ip')}`))) return reply(429);
+  const { box, after } = (await request.json().catch(() => null)) ?? {};
+  if (!isString(box, 64) || !Number.isSafeInteger(after) || after < 0) return reply(400);
+  return askInbox(env, box, { after });
+}
+
 async function send(request, env) {
   const allow = async (key) => (await env.LIMITER.limit({ key })).success;
   if (!(await allow(`ip:${request.headers.get('cf-connecting-ip')}`))) return reply(429);
-  const { token, payload } = (await request.json().catch(() => null)) ?? {};
-  if (!isString(token, 4096) || !isString(payload, 3400)) return reply(400);
+  const { token, payload, box } = (await request.json().catch(() => null)) ?? {};
+  if (!isString(token, 4096) || !isString(payload, 3400) || (box !== undefined && !isString(box, 64))) return reply(400);
   if (!(await allow(`tok:${token.slice(-64)}`))) return reply(429); // rate limit keys are size capped
 
   const account = JSON.parse(env.SERVICE_ACCOUNT);
@@ -44,7 +88,11 @@ async function send(request, env) {
     headers: { authorization: `Bearer ${await accessToken(account)}`, 'content-type': 'application/json' },
     body: JSON.stringify({ message: { token, data: { payload }, android: { priority: 'high', ttl: '86400s' } } }),
   });
-  if (res.ok) return reply(200);
+  if (res.ok) {
+    // Best effort: Google already has the message. Nothing it refused is kept, so strangers cannot fill the storage.
+    if (box && env.INBOX) await askInbox(env, box, { payload }).catch(() => {});
+    return reply(200);
+  }
   const { error } = await res.json().catch(() => ({}));
   if (error?.details?.some((d) => d.errorCode === 'UNREGISTERED')) return reply(410);
   return reply(res.status === 400 || res.status === 429 ? res.status : 502);
@@ -84,6 +132,7 @@ export default {
     const { pathname, origin } = new URL(request.url);
     const route = `${request.method} ${pathname}`;
     if (route === 'POST /send') return send(request, env).catch(() => reply(502));
+    if (route === 'POST /inbox') return inbox(request, env).catch(() => reply(502));
     if (route === 'GET /config') return config(env);
     if (route === 'GET /') return home(origin);
     return reply(404);

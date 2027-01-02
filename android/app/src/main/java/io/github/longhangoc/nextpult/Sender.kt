@@ -331,8 +331,9 @@ private fun press(context: Context, button: Reply, text: String) {
  */
 fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
     val target = Store(context).target() ?: return
+    val sealed = seal(msg, target.key)
     // Replies come from a broadcast, which Android ends after 10 seconds; a repeat is recognised by its id.
-    val status = runCatching { post(target, seal(msg, target.key), if (msg is Msg.Reply) 4_000 else 8_000) }.getOrNull()
+    val status = runCatching { post(target, sealed, if (msg is Msg.Reply) 4_000 else 8_000, Store(context).box()) }.getOrNull()
     if (status == 200) {
         rid?.let { History.status(context, it, "server") }
         if (msg is Msg.Note) {
@@ -340,7 +341,7 @@ fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
             Store(context).event(context.getString(R.string.event_sent))
         }
     } else {
-        enqueue(context, name, msg, rid = rid) // the queue handles retries, unpairing and errors
+        enqueue(context, name, msg, rid = rid, sealed = sealed) // the queue handles retries, unpairing and errors
     }
 }
 
@@ -361,8 +362,13 @@ private fun sendSoon(context: Context, name: String, msg: Msg) {
     }
 }
 
-fun post(pairing: Pairing, payload: String, timeout: Int): Int {
-    val http = URL("${pairing.url}/send").openConnection() as HttpURLConnection
+/** [box]: the inbox that keeps a copy, for when Google does not deliver. */
+fun post(pairing: Pairing, payload: String, timeout: Int, box: String? = null): Int =
+    request("${pairing.url}/send", JSONObject().put("token", pairing.token).put("payload", payload).put("box", box), timeout).first
+
+/** The status and, when it is a good one, the body. */
+fun request(url: String, body: JSONObject, timeout: Int): Pair<Int, String> {
+    val http = URL(url).openConnection() as HttpURLConnection
     try {
         http.requestMethod = "POST"
         http.doOutput = true
@@ -370,12 +376,11 @@ fun post(pairing: Pairing, payload: String, timeout: Int): Int {
         http.readTimeout = timeout
         http.instanceFollowRedirects = false
         http.setRequestProperty("content-type", "application/json")
-        val body = JSONObject().put("token", pairing.token).put("payload", payload)
         http.outputStream.use { it.write(body.toString().toByteArray()) }
         val status = http.responseCode
         // Read to the end and not disconnected, so the next message reuses the connection.
-        (if (status < 400) http.inputStream else http.errorStream)?.use { it.readBytes() }
-        return status
+        val answer = (if (status < 400) http.inputStream else http.errorStream)?.use { it.readBytes() }
+        return status to if (status == 200) String(answer ?: ByteArray(0)) else ""
     } catch (e: IOException) {
         http.disconnect()
         throw e
@@ -385,11 +390,12 @@ fun post(pairing: Pairing, payload: String, timeout: Int): Int {
 /**
  * Notes of the same [name] wait in line, so none is lost while offline. Anything else is a state,
  * such as the battery level, where a newer one replaces the one still waiting.
+ * [sealed]: what was already tried, so a message that did arrive is recognised as the same.
  */
-fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, rid: String? = null) {
+fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, rid: String? = null, sealed: String? = null) {
     val target = Store(context).target() ?: return
     val data = workDataOf(
-        "payload" to seal(msg, target.key), "pair" to pairId(target), "at" to System.currentTimeMillis(),
+        "payload" to (sealed ?: seal(msg, target.key)), "pair" to pairId(target), "at" to System.currentTimeMillis(),
         "icon" to iconMark, "rid" to rid, "note" to (msg is Msg.Note),
     )
     // Ordinary jobs wait out Doze until the screen comes on; expedited ones run at once.
@@ -426,7 +432,7 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
             return fail(store)
         }
         val status = try {
-            post(pairing, payload, 15_000)
+            post(pairing, payload, 15_000, store.box())
         } catch (e: IOException) {
             store.error(applicationContext.getString(R.string.will_retry))
             return Result.retry()

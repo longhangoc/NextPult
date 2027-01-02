@@ -26,6 +26,7 @@ class Store(private val context: Context) {
         get() = string("key")?.let { Base64.getDecoder().decode(it) }
         set(v) {
             put("key", v?.let { Base64.getEncoder().encodeToString(it) })
+            inboxAt = 0 // a new key means a new, empty inbox
             if (v == null) {
                 peerToken = null
                 peerName = null
@@ -38,6 +39,28 @@ class Store(private val context: Context) {
     var senderSeen: Long // when the receiver last heard from the sender
         get() = prefs.getLong("senderSeen", 0)
         set(v) = prefs.edit().putLong("senderSeen", v).apply()
+    var pushSeen: Long // the same, but only through Google
+        get() = prefs.getLong("pushSeen", 0)
+        set(v) = prefs.edit().putLong("pushSeen", v).apply()
+
+    /** The last message fetched from the inbox; -1 when paired before there was one. */
+    var inboxAt: Long
+        get() = prefs.getLong("inboxAt", -1)
+        set(v) = prefs.edit().putLong("inboxAt", v).apply()
+    var bypass: Boolean // Google does not deliver to this phone, so messages are fetched from the server
+        get() = prefs.getBoolean("bypass", false)
+        set(v) = prefs.edit().putBoolean("bypass", v).apply()
+    var toldLost: Long // the senderSeen for which the warning was shown
+        get() = prefs.getLong("toldLost", 0)
+        set(v) = prefs.edit().putLong("toldLost", v).apply()
+
+    /** True the first time: a message can come both through Google and from the inbox. */
+    fun claim(payload: String): Boolean = synchronized(Store::class.java) {
+        val seen = withSeen(string("seenMail").orEmpty(), payload, 500) ?: return false
+        put("seenMail", seen)
+        true
+    }
+
     /** The sender does send signals, but none has arrived for a while. */
     fun senderQuiet() = role == "recv" && peerToken != null && senderSeen > 0 && senderBattery >= 0 &&
         System.currentTimeMillis() - senderSeen > QUIET_AFTER
@@ -57,6 +80,9 @@ class Store(private val context: Context) {
         val secret = key
         if (url == null || token == null || secret == null) null else Pairing(url, token, secret)
     }
+
+    /** Only the receiving phone has an inbox. */
+    fun box(): String? = if (role == "send") pairing?.key?.let(::boxOf) else null
 
     var sentIcons: Set<String>
         get() = prefs.getStringSet("icons", null).orEmpty()

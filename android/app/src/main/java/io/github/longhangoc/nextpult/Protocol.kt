@@ -3,6 +3,7 @@ package io.github.longhangoc.nextpult
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.Normalizer
 import java.util.Base64
@@ -72,6 +73,30 @@ private fun toJson(msg: Msg) = JSONObject().apply {
         is Msg.Reply -> put("type", "reply").put("id", msg.id).put("title", msg.title).put("rid", msg.rid).put("text", msg.text).put("at", msg.at)
         is Msg.Result -> put("type", "result").put("rid", msg.rid).put("ok", msg.ok).put("reason", msg.reason).put("confirmed", msg.confirmed)
     }
+}
+
+/** The receiving phone's inbox on the server. Only the two phones can work it out, and it does not reveal the key. */
+fun boxOf(key: ByteArray): String = Base64.getUrlEncoder().withoutPadding()
+    .encodeToString(MessageDigest.getInstance("SHA-256").digest("nextpult-inbox".toByteArray() + key))
+
+/** [seen] with the message [payload] added, or null when it is already there. Its nonce identifies it. */
+fun withSeen(seen: String, payload: String, max: Int): String? {
+    val id = payload.take(16)
+    val ids = seen.split(' ').filter { it.isNotEmpty() }
+    return if (id in ids) null else (ids + id).takeLast(max).joinToString(" ")
+}
+
+data class Mail(val n: Long, val payload: String, val age: Long)
+
+fun parseMail(body: String): List<Mail>? = runCatching {
+    val list = JSONObject(body).getJSONArray("mail")
+    List(list.length()) { i -> list.getJSONObject(i).run { Mail(getLong("n"), getString("payload"), getLong("age")) } }
+}.getOrNull()
+
+/** The message at [i] was read or dismissed on the sender by the time the whole batch was fetched. */
+fun goneLater(batch: List<Msg>, i: Int): Boolean {
+    val id = (batch[i] as? Msg.Note)?.id ?: return false
+    return batch.drop(i + 1).any { it is Msg.Gone && it.id == id }
 }
 
 /** False if [seal] would have to cut something out of [msg]. */
@@ -308,6 +333,8 @@ fun fault(status: Int?, back: Boolean): Fault? = when {
 }
 
 const val QUIET_AFTER = 30 * 60_000L // signals come every 15 minutes, in Doze up to 26
+const val FETCH_EVERY = 15 * 60_000L // while nothing comes through Google
+const val LATE = 2 * 60_000L // Google normally takes seconds
 const val LOST_AFTER = 45 * 60_000L // three missed signals from the sender
 
 /** How long the watchdog waits after a restart: what is left, but at least one signal interval and a bit. */
