@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -121,6 +122,7 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
     val theme = remember(tick) { store.theme }
     val wallpaper = remember(tick) { store.dynamicColor }
     val url = remember(tick) { store.workerUrl }
+    val paired = remember(tick) { store.target() != null }
     var changing by rememberSaveable { mutableStateOf(false) }
     var showCode by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(activity.connected) { changing = false }
@@ -162,6 +164,7 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
     if (role == "recv") {
         Group(stringResource(R.string.connection)) {
             Item(ImageVector.vectorResource(R.drawable.ic_qr), stringResource(R.string.pairing_code), stringResource(if (showCode) R.string.tap_to_hide else R.string.show_qr)) { showCode = !showCode }
+            if (paired) Item(Icons.Filled.Check, stringResource(R.string.check_connection), stringResource(if (activity.busy) R.string.checking else R.string.check_detail)) { activity.checkConnection() }
             url?.let { WorkerLink(stringResource(R.string.server), it, Modifier.padding(horizontal = 16.dp)) }
             Item(ImageVector.vectorResource(R.drawable.ic_server), stringResource(R.string.change_server)) { changing = !changing }
         }
@@ -171,6 +174,7 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
     if (role == "send") {
         Group(stringResource(R.string.connection)) {
             Item(ImageVector.vectorResource(R.drawable.ic_qr), stringResource(R.string.pair_other)) { activity.pair() }
+            if (paired) Item(Icons.Filled.Check, stringResource(R.string.check_connection), stringResource(if (activity.busy) R.string.checking else R.string.check_detail)) { activity.checkConnection() }
             val wake = remember(tick) { store.wakeForReply }
             Toggle(ImageVector.vectorResource(R.drawable.ic_screen), stringResource(R.string.wake_reply), stringResource(R.string.wake_reply_detail), wake) { store.wakeForReply = it }
         }

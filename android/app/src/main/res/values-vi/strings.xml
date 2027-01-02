@@ -209,4 +209,13 @@
     <string name="reply_cancelled">app nhắn tin đã huỷ nút trả lời này, hãy trả lời khi có tin mới</string>
     <string name="delete_chat">Xoá cuộc trò chuyện</string>
     <string name="confirm_delete_chat">Xoá cuộc trò chuyện với %1$s?\n\nChỉ xoá trong NextPult trên máy này, không xoá trong app nhắn tin.</string>
+    <string name="check_connection">Kiểm tra kết nối</string>
+    <string name="check_detail">Gửi một tin thử về chính máy này qua máy chủ và Google</string>
+    <string name="checking">Đang kiểm tra…</string>
+    <string name="sender_quiet">Lâu chưa có tín hiệu từ %1$s</string>
+    <string name="check_ok">Kết nối tốt. Máy này liên lạc được với máy chủ, với Google và nhận được tin.</string>
+    <string name="check_sender">Máy này nhận tin bình thường, nhưng lâu rồi chưa có tín hiệu từ %1$s.\n\nHãy xem máy đó: có đang bật, có mạng, và NextPult có được chạy nền không?</string>
+    <string name="check_server">Không liên lạc được với máy chủ của bạn.\n\nKiểm tra mạng của máy này. Nếu vẫn vào được trang khác, hãy kiểm tra máy chủ.</string>
+    <string name="check_google">Máy chủ vẫn chạy, nhưng Google không nhận tin.\n\nThử lại sau vài phút. Nếu vẫn lỗi, kiểm tra khoá tài khoản dịch vụ trên máy chủ.</string>
+    <string name="check_phone">Máy chủ vẫn chạy, nhưng máy này không nhận được tin từ Google.\n\nThử lần lượt:\n1. Tắt rồi bật lại Wi-Fi, tắt VPN nếu có.\n2. Khởi động lại máy.\n3. Cho phép Dịch vụ Google Play và NextPult chạy nền.\n\nTin được Google giữ tối đa 24 giờ và sẽ tới muộn.</string>
 </resources>

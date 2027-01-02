@@ -361,7 +361,7 @@ private fun sendSoon(context: Context, name: String, msg: Msg) {
     }
 }
 
-private fun post(pairing: Pairing, payload: String, timeout: Int): Int {
+fun post(pairing: Pairing, payload: String, timeout: Int): Int {
     val http = URL("${pairing.url}/send").openConnection() as HttpURLConnection
     try {
         http.requestMethod = "POST"

@@ -22,6 +22,10 @@ class Receiver : FirebaseMessagingService() {
             store.error(getString(R.string.undecryptable))
             return
         }
+        if (msg is Msg.Check) { // our own, so it says nothing about the other phone
+            checks[msg.id]?.countDown()
+            return
+        }
         if (sending) {
             if (msg is Msg.Welcome) store.peerName = msg.name
             if (msg is Msg.Reply) {
@@ -63,7 +67,7 @@ class Receiver : FirebaseMessagingService() {
             } else {
                 replyFailed(this, msg.rid, msg.reason)
             }
-            is Msg.Reply, is Msg.Welcome -> Unit // only the sending phone acts on these
+            is Msg.Reply, is Msg.Welcome, is Msg.Check -> Unit // for the sending phone, or handled above
         }
     }
 

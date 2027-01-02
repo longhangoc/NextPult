@@ -138,6 +138,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    fun checkConnection() = runBusy {
+        val answer = checkConnection(applicationContext)
+        runOnUiThread { message = answer }
+    }
+
     fun scan(onCode: (String) -> Unit) {
         GmsBarcodeScanning.getClient(this).startScan()
             .addOnSuccessListener { code -> code.rawValue?.let(onCode) }

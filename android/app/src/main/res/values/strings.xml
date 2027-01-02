@@ -210,4 +210,13 @@
     <string name="reply_cancelled">the app cancelled this reply button, reply again once a new message arrives</string>
     <string name="delete_chat">Delete conversation</string>
     <string name="confirm_delete_chat">Delete the conversation with %1$s?\n\nOnly the copy on this phone is deleted, not the one in the messaging app.</string>
+    <string name="check_connection">Check connection</string>
+    <string name="check_detail">Sends a test message to this phone through the server and Google</string>
+    <string name="checking">Checking…</string>
+    <string name="sender_quiet">Nothing from %1$s for a while</string>
+    <string name="check_ok">All good. This phone reaches the server and Google, and receives messages.</string>
+    <string name="check_sender">This phone receives messages normally, but nothing has come from %1$s for a while.\n\nCheck that phone: is it on, online, and is NextPult allowed to run in the background?</string>
+    <string name="check_server">Cannot reach your server.\n\nCheck this phone\'s network. If other sites open, check the server.</string>
+    <string name="check_google">Your server works, but Google did not accept the message.\n\nTry again in a few minutes. If it keeps failing, check the service account key on the server.</string>
+    <string name="check_phone">Your server works, but this phone is not receiving messages from Google.\n\nTry in this order:\n1. Turn Wi-Fi off and on, and turn off any VPN.\n2. Restart the phone.\n3. Let Google Play services and NextPult run in the background.\n\nMessages wait at Google for up to 24 hours and arrive late.</string>
 </resources>

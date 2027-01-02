@@ -38,6 +38,9 @@ class Store(private val context: Context) {
     var senderSeen: Long // when the receiver last heard from the sender
         get() = prefs.getLong("senderSeen", 0)
         set(v) = prefs.edit().putLong("senderSeen", v).apply()
+    /** The sender does send signals, but none has arrived for a while. */
+    fun senderQuiet() = role == "recv" && peerToken != null && senderSeen > 0 && senderBattery >= 0 &&
+        System.currentTimeMillis() - senderSeen > QUIET_AFTER
     var senderBattery: Int
         get() = prefs.getInt("senderBattery", -1)
         set(v) = prefs.edit().putInt("senderBattery", v).apply()

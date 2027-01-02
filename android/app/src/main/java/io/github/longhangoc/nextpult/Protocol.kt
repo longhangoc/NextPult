@@ -14,6 +14,7 @@ sealed interface Msg {
     data class Note(val id: String, val pkg: String, val app: String, val title: String, val text: String, val canReply: Boolean, val call: Boolean = false) : Msg
     data class Gone(val id: String) : Msg // dismissed or read on the sender
     data class Ping(val battery: Int, val charging: Boolean) : Msg // the sender is alive
+    data class Check(val id: String) : Msg // from a phone to itself
     data class Icon(val pkg: String, val data: String) : Msg
     data class Hello(val token: String, val name: String = "") : Msg
     data class Welcome(val name: String) : Msg // the receiver confirms the pairing
@@ -44,6 +45,7 @@ fun open(payload: String, key: ByteArray): Msg? = runCatching {
         )
         "gone" -> Msg.Gone(j.getString("id"))
         "ping" -> Msg.Ping(j.getInt("battery"), j.getBoolean("charging"))
+        "check" -> Msg.Check(j.getString("id"))
         "icon" -> Msg.Icon(j.getString("pkg"), j.getString("data"))
         "hello" -> Msg.Hello(j.getString("token"), j.optString("name"))
         "welcome" -> Msg.Welcome(j.getString("name"))
@@ -63,6 +65,7 @@ private fun toJson(msg: Msg) = JSONObject().apply {
             .put("title", msg.title).put("text", msg.text).put("canReply", msg.canReply).put("call", msg.call)
         is Msg.Gone -> put("type", "gone").put("id", msg.id)
         is Msg.Ping -> put("type", "ping").put("battery", msg.battery).put("charging", msg.charging)
+        is Msg.Check -> put("type", "check").put("id", msg.id)
         is Msg.Icon -> put("type", "icon").put("pkg", msg.pkg).put("data", msg.data)
         is Msg.Hello -> put("type", "hello").put("token", msg.token).put("name", msg.name)
         is Msg.Welcome -> put("type", "welcome").put("name", msg.name)
@@ -293,6 +296,18 @@ fun otpCode(title: String, text: String): String? {
     return found.value.filter { it.isDigit() }
 }
 
+/** Where a message from this phone to itself got stuck. */
+enum class Fault { SERVER, GOOGLE, PHONE }
+
+/** [status] is the server's answer, null when it could not be reached. */
+fun fault(status: Int?, back: Boolean): Fault? = when {
+    back -> null
+    status == null -> Fault.SERVER
+    status == 200 || status == 410 -> Fault.PHONE // Google took it, or no longer knows this phone
+    else -> Fault.GOOGLE
+}
+
+const val QUIET_AFTER = 30 * 60_000L // signals come every 15 minutes, in Doze up to 26
 const val LOST_AFTER = 45 * 60_000L // three missed signals from the sender
 
 /** How long the watchdog waits after a restart: what is left, but at least one signal interval and a bit. */

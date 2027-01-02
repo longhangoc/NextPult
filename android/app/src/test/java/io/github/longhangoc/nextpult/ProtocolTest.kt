@@ -188,7 +188,7 @@ class ProtocolTest {
 
     @Test fun newMessagesSurviveTheRoundTrip() {
         val key = ByteArray(32) { 1 }
-        for (msg in listOf(Msg.Gone("0|a|1"), Msg.Ping(62, true), note.copy(call = true))) {
+        for (msg in listOf(Msg.Gone("0|a|1"), Msg.Check("c1"), Msg.Ping(62, true), note.copy(call = true))) {
             assertEquals(msg, open(seal(msg, key), key))
         }
     }
@@ -392,5 +392,13 @@ class ProtocolTest {
         val left = withoutChat(list, key)
         assertEquals(listOf(3L, 4L, 7L), (0 until left.length()).map { left.getJSONObject(it).getLong("at") })
         assertEquals(7, withoutChat(list, "nobody").length())
+    }
+
+    @Test fun aConnectionCheckNamesTheFirstBrokenLeg() {
+        assertNull(fault(200, back = true))
+        assertEquals(Fault.PHONE, fault(200, back = false)) // accepted by Google, never came back
+        assertEquals(Fault.PHONE, fault(410, back = false)) // Google no longer knows this phone
+        assertEquals(Fault.GOOGLE, fault(502, back = false))
+        assertEquals(Fault.SERVER, fault(null, back = false))
     }
 }
