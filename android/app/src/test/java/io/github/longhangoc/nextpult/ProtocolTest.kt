@@ -256,11 +256,13 @@ class ProtocolTest {
         }
     }
 
-    @Test fun watchdogAfterARestartWaitsForTheNextSignal() {
-        val minute = 60_000L
-        assertEquals(40 * minute, restartDelay(5 * minute))
-        assertEquals(20 * minute, restartDelay(40 * minute))
-        assertEquals(20 * minute, restartDelay(600 * minute)) // already lost: still give the network time
+    @Test fun onlyWhatCannotWaitWakesTheOtherPhone() {
+        assertEquals("none", priority(Msg.Ping(62, false)))
+        assertEquals("none", priority(Msg.Ping(10, true)))
+        assertNull(priority(Msg.Ping(10, false))) // shows a warning
+        assertEquals("normal", priority(Msg.Gone("k")))
+        assertNull(priority(Msg.Gone("k", call = true))) // must stop ringing
+        assertNull(priority(Msg.Note("k", "a.b", "A", "t", "x", false, false)))
     }
 
     private fun services(pkg: String = OWN_PACKAGE, project: String = "p1") =

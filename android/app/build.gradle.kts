@@ -10,11 +10,14 @@ android {
         applicationId = "io.github.longhangoc.nextpult"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "1.1.1"
+        versionCode = 36
+        versionName = "1.1.2"
     }
     buildFeatures { compose = true }
-    androidResources { generateLocaleConfig = true } // per-app language in system settings
+    androidResources { 
+        generateLocaleConfig = true // per-app language in system settings
+        localeFilters += listOf("en", "vi") // the libraries bring some 80 more
+    }
     // Shrinking keeps the download small; unused code from Compose and Firebase is most of it.
     buildTypes.getByName("release") {
         isMinifyEnabled = true

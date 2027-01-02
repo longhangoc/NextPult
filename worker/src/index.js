@@ -78,19 +78,26 @@ async function inbox(request, env) {
 async function send(request, env) {
   const allow = async (key) => (await env.LIMITER.limit({ key })).success;
   if (!(await allow(`ip:${request.headers.get('cf-connecting-ip')}`))) return reply(429);
-  const { token, payload, box } = (await request.json().catch(() => null)) ?? {};
+  const { token, payload, box, priority } = (await request.json().catch(() => null)) ?? {};
   if (!isString(token, 4096) || !isString(payload, 3400) || (box !== undefined && !isString(box, 64))) return reply(400);
+  if (![undefined, 'normal', 'none'].includes(priority)) return reply(400);
   if (!(await allow(`tok:${token.slice(-64)}`))) return reply(429); // rate limit keys are size capped
 
+  // 'none' waits in the inbox without waking the phone; Google only checks the token, so strangers cannot store anything.
+  const silent = priority === 'none' && box && env.INBOX;
   const account = JSON.parse(env.SERVICE_ACCOUNT);
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
     method: 'POST',
     headers: { authorization: `Bearer ${await accessToken(account)}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: { token, data: { payload }, android: { priority: 'high', ttl: '86400s' } } }),
+    body: JSON.stringify({
+      validate_only: Boolean(silent),
+      message: { token, data: { payload }, android: { priority: priority ? 'normal' : 'high', ttl: '86400s' } },
+    }),
   });
   if (res.ok) {
     // Best effort: Google already has the message. Nothing it refused is kept, so strangers cannot fill the storage.
-    if (box && env.INBOX) await askInbox(env, box, { payload }).catch(() => {});
+    const stored = box && env.INBOX && (await askInbox(env, box, { payload }).then((r) => r.ok, () => false));
+    if (silent && !stored) return reply(502); // nobody has it, so the phone must try again
     return reply(200);
   }
   const { error } = await res.json().catch(() => ({}));

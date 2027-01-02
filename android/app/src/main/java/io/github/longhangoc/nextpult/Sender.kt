@@ -86,7 +86,7 @@ class Listener : NotificationListenerService() {
         val fingerprint = "$title\u0000$text"
         val call = isRinging(n.category, n.fullScreenIntent != null, n.extras.getInt("android.callType", 0))
         // Answered: the notification stays but the other phone must stop ringing.
-        if (!call && ringing.remove(sbn.key)) sendSoon(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
+        if (!call && ringing.remove(sbn.key)) sendSoon(this, "gone:${sbn.key}", Msg.Gone(sbn.key, call = true))
         val forward = shouldForward(
             sbn.packageName,
             store.allowedApps,
@@ -125,7 +125,7 @@ class Listener : NotificationListenerService() {
         if (store.role != "send" || sbn.packageName !in store.allowedApps) return
         if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         // Its own queue name, so it cannot replace a message that is still waiting to be sent.
-        sendSoon(this, "gone:${sbn.key}", Msg.Gone(sbn.key))
+        sendSoon(this, "gone:${sbn.key}", Msg.Gone(sbn.key, rang))
     }
 }
 
@@ -333,7 +333,7 @@ fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
     val target = Store(context).target() ?: return
     val sealed = seal(msg, target.key)
     // Replies come from a broadcast, which Android ends after 10 seconds; a repeat is recognised by its id.
-    val status = runCatching { post(target, sealed, if (msg is Msg.Reply) 4_000 else 8_000, Store(context).box()) }.getOrNull()
+    val status = runCatching { post(target, sealed, if (msg is Msg.Reply) 4_000 else 8_000, Store(context).box(), priority(msg)) }.getOrNull()
     if (status == 200) {
         rid?.let { History.status(context, it, "server") }
         if (msg is Msg.Note) {
@@ -362,9 +362,11 @@ private fun sendSoon(context: Context, name: String, msg: Msg) {
     }
 }
 
-/** [box]: the inbox that keeps a copy, for when Google does not deliver. */
-fun post(pairing: Pairing, payload: String, timeout: Int, box: String? = null): Int =
-    request("${pairing.url}/send", JSONObject().put("token", pairing.token).put("payload", payload).put("box", box), timeout).first
+/** [box]: the inbox that keeps a copy, for when Google does not deliver. [priority]: see the function of that name. */
+fun post(pairing: Pairing, payload: String, timeout: Int, box: String? = null, priority: String? = null): Int {
+    val body = JSONObject().put("token", pairing.token).put("payload", payload).put("box", box).put("priority", priority)
+    return request("${pairing.url}/send", body, timeout).first
+}
 
 /** The status and, when it is a good one, the body. */
 fun request(url: String, body: JSONObject, timeout: Int): Pair<Int, String> {
@@ -396,7 +398,7 @@ fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, 
     val target = Store(context).target() ?: return
     val data = workDataOf(
         "payload" to (sealed ?: seal(msg, target.key)), "pair" to pairId(target), "at" to System.currentTimeMillis(),
-        "icon" to iconMark, "rid" to rid, "note" to (msg is Msg.Note),
+        "icon" to iconMark, "rid" to rid, "note" to (msg is Msg.Note), "priority" to priority(msg),
     )
     // Ordinary jobs wait out Doze until the screen comes on; expedited ones run at once.
     val request = OneTimeWorkRequestBuilder<SendWorker>()
@@ -432,7 +434,7 @@ class SendWorker(context: Context, params: WorkerParameters) : Worker(context, p
             return fail(store)
         }
         val status = try {
-            post(pairing, payload, 15_000, store.box())
+            post(pairing, payload, 15_000, store.box(), inputData.getString("priority"))
         } catch (e: IOException) {
             store.error(applicationContext.getString(R.string.will_retry))
             return Result.retry()

@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 fetchInbox(applicationContext)
+                if (store.role == "recv") Watchdog.schedule(applicationContext, if (store.bypass) FETCH_EVERY else SIGNAL_EVERY)
                 if (store.bypass) nudgeGoogle(applicationContext)
                 while (true) {
                     delay(15_000)

@@ -39,7 +39,8 @@ test('send forwards data message', async () => {
   const [c] = fcm();
   assert.equal(c.url, 'https://fcm.googleapis.com/v1/projects/proj/messages:send');
   assert.equal(c.init.headers.authorization, 'Bearer at');
-  const { message } = JSON.parse(c.init.body);
+  const { message, validate_only } = JSON.parse(c.init.body);
+  assert.equal(validate_only, false);
   assert.deepEqual(message, { token: 't', data: { payload: 'abc' }, android: { priority: 'high', ttl: '86400s' } });
 });
 
@@ -137,6 +138,25 @@ test('inbox stores nothing Google refused, and only when asked', async () => {
   fcmReply = () => Response.json({ error: {} }, { status: 500 });
   await post({ token: 't', payload: sealed(2), box: 'b' }, e);
   assert.equal(e.INBOX.made.size, 0);
+});
+
+test('priority: normal is pushed calmly, none only waits in the inbox', async () => {
+  const e = env({ INBOX: inboxes() });
+  const sent = () => JSON.parse(fcm().at(-1).init.body);
+  await post({ token: 't', payload: sealed(1), box: 'b', priority: 'normal' }, e);
+  assert.equal(sent().validate_only, false);
+  assert.equal(sent().message.android.priority, 'normal');
+  assert.equal((await post({ token: 't', payload: sealed(2), box: 'b', priority: 'none' }, e)).status, 200);
+  assert.equal(sent().validate_only, true);
+  assert.deepEqual((await inbox({ box: 'b', after: 0 }, e)).map((m) => m.payload), [1, 2].map(sealed));
+  await post({ token: 't', payload: sealed(3), priority: 'none' }, env()); // no inbox: Google has to bring it
+  assert.equal(sent().validate_only, false);
+  assert.equal((await post({ token: 't', payload: 'a', priority: 'high' }, e)).status, 400);
+  const broken = env({ INBOX: { getByName: () => ({ fetch: async () => { throw new Error('down'); } }) } });
+  assert.equal((await post({ token: 't', payload: 'a', box: 'b', priority: 'none' }, broken)).status, 502);
+  fcmReply = () => Response.json({ error: { details: [{ errorCode: 'UNREGISTERED' }] } }, { status: 404 });
+  assert.equal((await post({ token: 't', payload: sealed(4), box: 'x', priority: 'none' }, e)).status, 410);
+  assert.ok(!e.INBOX.made.has('x'));
 });
 
 test('a broken inbox does not fail the message', async () => {

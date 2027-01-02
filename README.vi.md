@@ -42,7 +42,7 @@ Ai biết địa chỉ Worker đều có thể dùng nó, nên đừng đăng c�
 
 Worker giữ một bản đã mã hoá của mỗi tin, tối đa khoảng một ngày. Khi Google ngừng chuyển tin tới máy nhận (một số máy hay bị), app sẽ lấy tin từ đó.
 
-**Đã triển khai trước bản 1.1?** Hộp thư này cần mã Worker mới. Trong kho mã mà nút triển khai đã tạo cho bạn, thay `src/index.js` và `wrangler.jsonc` bằng bản trong [`worker/`](worker) rồi commit; giữ nguyên `name` của bạn trong `wrangler.jsonc`. Các khoá bí mật vẫn còn. Chưa cập nhật thì mọi thứ khác vẫn chạy.
+**Đã triển khai trước bản 1.1.2?** Hộp thư này và việc ít đánh thức máy nhận cần mã Worker mới. Trong kho mã mà nút triển khai đã tạo cho bạn, thay `src/index.js` và `wrangler.jsonc` bằng bản trong [`worker/`](worker) rồi commit; giữ nguyên `name` của bạn trong `wrangler.jsonc`. Các khoá bí mật vẫn còn. Chưa cập nhật thì mọi thứ khác vẫn chạy.
 
 ## 3. Ghép hai máy
 1. **Máy nhận:** cài app, chọn **Nhận thông báo**, quét mã trên `https://<worker>/` hoặc gõ địa chỉ.

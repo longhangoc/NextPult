@@ -38,6 +38,8 @@ class Receiver : FirebaseMessagingService() {
             return
         }
         store.pushSeen = System.currentTimeMillis()
+        // Counted from the last message, so a busy phone is not woken for it.
+        Watchdog.schedule(this, if (msg is Msg.Hello) 20_000 else SIGNAL_EVERY)
         if (store.claim(payload)) receive(this, msg, message.sentTime.takeIf { it > 0 } ?: store.pushSeen)
     }
 
@@ -57,22 +59,23 @@ fun receive(context: Context, msg: Msg, at: Long, read: Boolean = false) {
             if (read) {
                 // Only the history needs it.
             } else if (msg.call && now - sent < LATE) { // an old call must not ring
-                context.showCall("${msg.id}#call", msg.title, msg.text, msg.app, msg.pkg)
+                context.showCall("${msg.id}#call", msg.title, msg.text, msg.app, msg.pkg, sent)
             } else {
                 context.show(
                     "${msg.id}#${System.nanoTime()}", // one notification per message
                     msg.title, msg.text, msg.app, msg.pkg,
-                    replyTo = msg.id.takeIf { msg.canReply && store.peerToken != null }, chat = msg.canReply,
+                    replyTo = msg.id.takeIf { msg.canReply && store.peerToken != null }, chat = msg.canReply, at = sent,
                 )
             }
             History.add(context, entry(msg, sent))
             store.error(null)
             store.event(context.getString(R.string.event_received))
         }
-        // shortcut: shows nothing; if FCM ever lowers our priority, repost the status here.
         is Msg.Gone -> {
             val manager = context.getSystemService(NotificationManager::class.java)
-            goneTags(manager.activeNotifications.mapNotNull { it.tag }, msg.id).forEach { manager.cancel(it, 0) }
+            // It may arrive late, after the same chat got a newer message; that one stays.
+            val older = manager.activeNotifications.filter { it.notification.`when` <= sent }
+            goneTags(older.mapNotNull { it.tag }, msg.id).forEach { manager.cancel(it, 0) }
         }
         is Msg.Ping -> onPing(context, msg)
         is Msg.Icon -> History.icon(context, msg.pkg)?.let { file ->

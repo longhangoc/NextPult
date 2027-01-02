@@ -13,7 +13,7 @@ import javax.crypto.spec.SecretKeySpec
 
 sealed interface Msg {
     data class Note(val id: String, val pkg: String, val app: String, val title: String, val text: String, val canReply: Boolean, val call: Boolean = false) : Msg
-    data class Gone(val id: String) : Msg // dismissed or read on the sender
+    data class Gone(val id: String, val call: Boolean = false) : Msg // [call]: it was ringing
     data class Ping(val battery: Int, val charging: Boolean) : Msg // the sender is alive
     data class Check(val id: String) : Msg // from a phone to itself
     data class Icon(val pkg: String, val data: String) : Msg
@@ -44,7 +44,7 @@ fun open(payload: String, key: ByteArray): Msg? = runCatching {
             j.getString("id"), j.getString("pkg"), j.getString("app"), j.getString("title"), j.getString("text"),
             j.getBoolean("canReply"), j.optBoolean("call"),
         )
-        "gone" -> Msg.Gone(j.getString("id"))
+        "gone" -> Msg.Gone(j.getString("id"), j.optBoolean("call"))
         "ping" -> Msg.Ping(j.getInt("battery"), j.getBoolean("charging"))
         "check" -> Msg.Check(j.getString("id"))
         "icon" -> Msg.Icon(j.getString("pkg"), j.getString("data"))
@@ -64,7 +64,7 @@ private fun toJson(msg: Msg) = JSONObject().apply {
     when (msg) {
         is Msg.Note -> put("type", "note").put("id", msg.id).put("pkg", msg.pkg).put("app", msg.app)
             .put("title", msg.title).put("text", msg.text).put("canReply", msg.canReply).put("call", msg.call)
-        is Msg.Gone -> put("type", "gone").put("id", msg.id)
+        is Msg.Gone -> put("type", "gone").put("id", msg.id).put("call", msg.call)
         is Msg.Ping -> put("type", "ping").put("battery", msg.battery).put("charging", msg.charging)
         is Msg.Check -> put("type", "check").put("id", msg.id)
         is Msg.Icon -> put("type", "icon").put("pkg", msg.pkg).put("data", msg.data)
@@ -332,13 +332,24 @@ fun fault(status: Int?, back: Boolean): Fault? = when {
     else -> Fault.GOOGLE
 }
 
-const val QUIET_AFTER = 30 * 60_000L // signals come every 15 minutes, in Doze up to 26
-const val FETCH_EVERY = 15 * 60_000L // while nothing comes through Google
+const val SIGNAL_EVERY = 30 * 60_000L // how often the sender leaves a signal, and a silent receiver looks for it
+const val FETCH_EVERY = 15 * 60_000L // while Google does not deliver
 const val LATE = 2 * 60_000L // Google normally takes seconds
-const val LOST_AFTER = 45 * 60_000L // three missed signals from the sender
+const val LOST_AFTER = 90 * 60_000L // three missed signals from the sender
+const val LOW_BATTERY = 15
 
-/** How long the watchdog waits after a restart: what is left, but at least one signal interval and a bit. */
-fun restartDelay(silent: Long) = maxOf(LOST_AFTER - silent, 20 * 60_000L)
+/**
+ * What the server asks of Google: null is at once, "normal" when the other phone is awake anyway,
+ * "none" nothing at all, the message waits in the inbox. Waking a phone costs battery, and FCM slows
+ * down an app that is woken without showing anything.
+ */
+fun priority(msg: Msg): String? = when (msg) {
+    is Msg.Ping -> if (isLow(msg)) null else "none"
+    is Msg.Gone -> if (msg.call) null else "normal"
+    else -> null
+}
+
+fun isLow(ping: Msg.Ping) = ping.battery <= LOW_BATTERY && !ping.charging
 
 enum class SetupFile { SERVICES, ACCOUNT } // google-services.json and the service account key
 

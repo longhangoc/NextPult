@@ -110,7 +110,7 @@ import org.json.JSONObject
 
 enum class Page(val title: Int, val depth: Int) {
     HOME(R.string.app_name, 0), SETTINGS(R.string.settings, 1), APP(R.string.app_settings, 2),
-    ABOUT(R.string.about, 2), LIBRARIES(R.string.libraries, 2), GUIDE(R.string.guide, 1), CHAT(R.string.app_name, 1)
+    ABOUT(R.string.about, 2), LIBRARIES(R.string.libraries, 3), GUIDE(R.string.guide, 3), CHAT(R.string.app_name, 1)
 }
 
 /** [tick] changes whenever something in [MainActivity.store] may have changed. */
@@ -118,8 +118,14 @@ enum class Page(val title: Int, val depth: Int) {
 @Composable
 fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    var guideFrom by rememberSaveable { mutableStateOf(Page.HOME) } // where the guide was opened
     fun back() {
-        page = if (page.depth == 2) Page.SETTINGS else Page.HOME
+        page = when (page) {
+            Page.APP, Page.ABOUT -> Page.SETTINGS
+            Page.LIBRARIES -> Page.ABOUT
+            Page.GUIDE -> guideFrom
+            else -> Page.HOME
+        }
     }
     BackHandler(page != Page.HOME) { back() }
 
@@ -146,7 +152,7 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
             TopAppBar(
                 title = {
                     if (page == Page.CHAT) {
-                        ChatTitle(activity, tick, chat)
+                        ChatTitle(activity, historyVersion, chat)
                     } else {
                         AnimatedContent(page.title, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "title") {
                             Text(stringResource(it), fontWeight = FontWeight.SemiBold)
@@ -177,15 +183,21 @@ fun Screen(activity: MainActivity, tick: Int) = Theme(activity, tick) {
             ) { shown ->
                 when (shown) {
                     Page.HOME -> kept.SaveableStateProvider("home") {
-                        Home(activity, tick, rows, { page = Page.GUIDE }) {
+                        Home(activity, tick, historyVersion, rows, {
+                            guideFrom = Page.HOME
+                            page = Page.GUIDE
+                        }) {
                             chatKey = it
                             page = Page.CHAT
                         }
                     }
                     Page.CHAT -> kept.SaveableStateProvider("chat:$chatKey") { Chat(activity, tick, chat) }
                     Page.SETTINGS -> SettingsMenu(activity) { page = it }
-                    Page.APP -> AppSettings(activity, tick)
-                    Page.ABOUT -> About(activity)
+                    Page.APP -> AppSettings(activity, tick) {
+                        guideFrom = Page.APP
+                        page = Page.GUIDE
+                    }
+                    Page.ABOUT -> About(activity) { page = Page.LIBRARIES }
                     Page.LIBRARIES -> Libraries(activity)
                     Page.GUIDE -> Guide(activity) { page = Page.HOME }
                 }
@@ -253,7 +265,7 @@ private fun UpdatePopup(activity: MainActivity) {
 }
 
 @Composable
-private fun Home(activity: MainActivity, tick: Int, rows: List<JSONObject>, onGuide: () -> Unit, open: (String) -> Unit) {
+private fun Home(activity: MainActivity, tick: Int, historyVersion: Long, rows: List<JSONObject>, onGuide: () -> Unit, open: (String) -> Unit) {
     val role = remember(tick) { activity.store.role }
     var query by rememberSaveable { mutableStateOf("") }
     var app by rememberSaveable { mutableStateOf<String?>(null) }
@@ -281,7 +293,7 @@ private fun Home(activity: MainActivity, tick: Int, rows: List<JSONObject>, onGu
                 item(key = "empty") { Empty(stringResource(if (rows.isEmpty()) R.string.no_notifications else R.string.nothing_found)) }
             }
             itemsIndexed(shown, key = { _, chat -> chat.key }) { i, chat ->
-                ConversationRow(activity, tick, chat, i == 0, i == shown.lastIndex, Modifier.animateItem()) { open(chat.key) }
+                ConversationRow(activity, historyVersion, chat, i == 0, i == shown.lastIndex, Modifier.animateItem()) { open(chat.key) }
             }
         }
     }
@@ -387,15 +399,13 @@ private fun Status(activity: MainActivity, tick: Int) {
             Column(Modifier.weight(1f)) {
                 Text(connection, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    event ?: stringResource(if (store.role == "send") R.string.nothing_sent else R.string.nothing_received),
+                    if (store.role == "recv" && seen > 0 && battery >= 0) {
+                        stringResource(R.string.sender_line, battery, DateUtils.getRelativeTimeSpanString(seen).toString())
+                    } else {
+                        event ?: stringResource(if (store.role == "send") R.string.nothing_sent else R.string.nothing_received)
+                    },
                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                 )
-                if (store.role == "recv" && seen > 0 && battery >= 0) {
-                    Text(
-                        stringResource(R.string.sender_line, battery, DateUtils.getRelativeTimeSpanString(seen).toString()),
-                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                    )
-                }
             }
         }
         if (bypass) Text(stringResource(R.string.bypass_text), style = MaterialTheme.typography.bodyMedium)
@@ -430,26 +440,30 @@ private fun Receive(activity: MainActivity, tick: Int, onGuide: () -> Unit) {
             PairingCode(activity, tick, url!!)
         } else {
             Background(activity, tick)
-            val netBlocked = remember(tick) { store.bypass && neverFrozen(activity)?.contains(PLAY_STORE) == false && activity.hasApp(PLAY_STORE) }
-            if (netBlocked) {
-                Needed(ImageVector.vectorResource(R.drawable.ic_battery), R.string.need_store, R.string.open_battery) { activity.openHyperBattery(PLAY_STORE) }
-            }
         }
     }
 }
 
-/** What either phone needs to keep working while the app is closed. */
+/** What either phone still needs to keep working while the app is closed, in one card. */
 @Composable
 private fun Background(activity: MainActivity, tick: Int) {
     val battery = ImageVector.vectorResource(R.drawable.ic_battery)
     val limited = remember(tick) { !activity.ignoresBatteryLimits() }
-    val freezes = remember(tick) { neverFrozen(activity)?.contains(activity.packageName) == false }
-    when {
-        limited -> Needed(battery, R.string.need_background, R.string.allow_background) { activity.openBatteryRequest() }
-        freezes -> Needed(battery, R.string.need_free, R.string.open_battery) { activity.openHyperBattery(activity.packageName) }
-    }
-    if (remember(tick) { autostartOff(activity) }) {
-        Needed(Icons.Filled.Warning, R.string.need_autostart, R.string.open_autostart) { activity.openAutostart() }
+    val free = remember(tick) { neverFrozen(activity) }
+    val noAutostart = remember(tick) { autostartOff(activity) }
+    // HyperOS may cut Google's network; its switch for that is the Play Store's battery setting.
+    val netBlocked = remember(tick) { activity.store.bypass && free != null && PLAY_STORE !in free && activity.hasApp(PLAY_STORE) }
+    val freezes = !limited && free != null && activity.packageName !in free
+    if (!limited && !freezes && !noAutostart && !netBlocked) return
+    Panel {
+        Text(
+            stringResource(R.string.need_title), Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+        )
+        if (limited) Item(battery, stringResource(R.string.allow_background), stringResource(R.string.need_background)) { activity.openBatteryRequest() }
+        if (freezes) Item(battery, stringResource(R.string.own_battery), stringResource(R.string.no_limits)) { activity.openHyperBattery(activity.packageName) }
+        if (noAutostart) Item(Icons.Filled.Refresh, stringResource(R.string.autostart), stringResource(R.string.turn_on)) { activity.openAutostart() }
+        if (netBlocked) Item(battery, stringResource(R.string.play_battery), stringResource(R.string.no_limits)) { activity.openHyperBattery(PLAY_STORE) }
     }
 }
 

@@ -85,9 +85,10 @@ private fun clock(at: Long) = SimpleDateFormat("HH:mm", Locale.US).format(Date(a
 private val AVATARS = listOf(0xFF1A66C9, 0xFF0F7B6C, 0xFF9A4D00, 0xFFB3365B, 0xFF6B4FB8, 0xFF4B6472).map { Color(it) }
 
 /** People get their initials with the app in the corner; anything else is shown as the app itself. */
+/** [version] changes with the history, and when an app icon arrives. */
 @Composable
-private fun Avatar(activity: MainActivity, tick: Int, chat: Conversation, size: Dp) {
-    val icon = remember(tick, chat.pkg) {
+private fun Avatar(activity: MainActivity, version: Long, chat: Conversation, size: Dp) {
+    val icon = remember(version, chat.pkg) {
         History.icon(activity, chat.pkg)?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
     }
     val letters = remember(chat) { if (chat.rows.any { it.optBoolean("canReply") || it.optBoolean("mine") }) initials(chat.title) else "" }
@@ -114,10 +115,10 @@ private fun Avatar(activity: MainActivity, tick: Int, chat: Conversation, size: 
 }
 
 @Composable
-fun ChatTitle(activity: MainActivity, tick: Int, chat: Conversation?) {
+fun ChatTitle(activity: MainActivity, version: Long, chat: Conversation?) {
     if (chat == null) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Avatar(activity, tick, chat, 38.dp)
+        Avatar(activity, version, chat, 38.dp)
         Spacer(Modifier.width(12.dp))
         Column {
             Text(chat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -128,7 +129,7 @@ fun ChatTitle(activity: MainActivity, tick: Int, chat: Conversation?) {
 
 /** One line per conversation; the lines join into a single card, rounded at its [first] and [last]. */
 @Composable
-fun ConversationRow(activity: MainActivity, tick: Int, chat: Conversation, first: Boolean, last: Boolean, modifier: Modifier, open: () -> Unit) {
+fun ConversationRow(activity: MainActivity, version: Long, chat: Conversation, first: Boolean, last: Boolean, modifier: Modifier, open: () -> Unit) {
     val row = chat.rows.first()
     val mine = row.optBoolean("mine")
     val failed = row.optString("status") == "failed"
@@ -149,7 +150,7 @@ fun ConversationRow(activity: MainActivity, tick: Int, chat: Conversation, first
     Surface(modifier.fillMaxWidth().clip(shape).then(press), shape, colors.surfaceContainerLow) {
         Column {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(activity, tick, chat, 46.dp)
+                Avatar(activity, version, chat, 46.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -25,6 +25,8 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         // Must happen here: FCM can start the process without any activity.
+        // Shown until version 1.1.1, with the sender's battery.
+        getSystemService(NotificationManager::class.java).deleteNotificationChannel("status")
         val store = Store(this)
         store.firebaseConfig?.let { saved ->
             runCatching { initFirebase(JSONObject(saved)) }.onFailure { store.error(getString(R.string.config_broken)) }
@@ -49,17 +51,19 @@ const val REPLY_KEY = "reply"
 
 /**
  * [chat] stacks messages like a messaging app ([mine] marks the user's own);
- * [replyTo] adds an inline reply button for that source notification.
+ * [replyTo] adds an inline reply button for that source notification; [at] is when it was sent.
  */
 fun Context.show(
     tag: String, title: String, text: String, app: String? = null, pkg: String? = null,
-    replyTo: String? = null, quiet: Boolean = false, chat: Boolean = false, mine: Boolean = false,
+    replyTo: String? = null, quiet: Boolean = false, chat: Boolean = false, mine: Boolean = false, at: Long? = null,
 ) {
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel("mirror", getString(R.string.channel_mirror), NotificationManager.IMPORTANCE_HIGH))
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    val shown = if (chat) manager.activeNotifications.firstOrNull { it.tag == tag }?.notification else null
     val builder = Notification.Builder(this, "mirror")
         .setSmallIcon(R.drawable.ic_stat)
+        .setWhen(at ?: shown?.`when` ?: System.currentTimeMillis())
         .setContentTitle(title)
         .setContentText(text)
         .setSubText(app)
@@ -69,7 +73,6 @@ fun Context.show(
         .setGroup(tag) // its own group, so Android does not bundle ours together
     if (chat) {
         // Continue the conversation already on screen; once dismissed it starts over.
-        val shown = manager.activeNotifications.firstOrNull { it.tag == tag }?.notification
         @Suppress("DEPRECATION") // the Person overloads need API 28
         // Reading the style back needs Android 9; older phones show the latest message only.
         val previous = if (Build.VERSION.SDK_INT >= 28 && shown != null) {
@@ -117,7 +120,7 @@ fun Context.show(
 }
 
 /** Rings like a call until the sender's notification goes away, at most 45 seconds. */
-fun Context.showCall(tag: String, title: String, text: String, app: String, pkg: String) {
+fun Context.showCall(tag: String, title: String, text: String, app: String, pkg: String, at: Long) {
     val manager = getSystemService(NotificationManager::class.java)
     val channel = NotificationChannel("calls", getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH)
     channel.setSound(
@@ -129,6 +132,7 @@ fun Context.showCall(tag: String, title: String, text: String, app: String, pkg:
     manager.createNotificationChannel(channel)
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     val builder = Notification.Builder(this, "calls")
+        .setWhen(at)
         .setSmallIcon(R.drawable.ic_stat)
         .setContentTitle(title)
         .setContentText(text)

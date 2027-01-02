@@ -34,7 +34,8 @@ private fun fetch(context: Context): Int? {
         val messages = new.mapNotNull { item -> open(item.payload, key)?.let { it to item.age } }
         val batch = messages.map { it.first }
         messages.forEachIndexed { i, (msg, age) -> receive(context, msg, now - age, goneLater(batch, i)) }
-        if (messages.any { it.second > LATE }) googleFails(context, store)
+        // Only these are sent for immediate delivery every time.
+        if (messages.any { (msg, age) -> msg is Msg.Note && age > LATE }) googleFails(context, store)
         store.inboxAt = mail.lastOrNull()?.n ?: maxOf(store.inboxAt, 0)
         if (mail.size < 100) return status
     }
@@ -43,6 +44,7 @@ private fun fetch(context: Context): Int? {
 fun googleFails(context: Context, store: Store) {
     if (store.bypass) return
     store.bypass = true
+    Watchdog.schedule(context, FETCH_EVERY)
     context.show("google", context.getString(R.string.bypass_title), context.getString(R.string.bypass_text), quiet = true)
 }
 

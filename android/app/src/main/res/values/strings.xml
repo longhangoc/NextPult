@@ -22,7 +22,6 @@
     <string name="channel_mirror">Mirrored notifications</string>
     <string name="channel_replied">Replies sent for you</string>
     <string name="channel_sending">Sending</string>
-    <string name="channel_status">Sender status</string>
     <string name="check_network">Check the network and pairing.</string>
     <string name="choose_apps">Forwarded apps (%1$d)</string>
     <string name="choose_role">What is this phone for?</string>
@@ -57,8 +56,6 @@
     <string name="forward_from">Forward notifications from</string>
     <string name="getting_code">Getting the pairing code...</string>
     <string name="grant_access">Grant notification access</string>
-    <string name="has_error">Something is wrong</string>
-    <string name="healthy">All good</string>
     <string name="hide_address">Hide server address</string>
     <string name="install_failed">Could not install the update</string>
     <string name="is_receiver">This is the receiver</string>
@@ -142,8 +139,6 @@
     <string name="state_sending">sending</string>
     <string name="state_sent">sent</string>
     <string name="state_waiting">waiting for the sender</string>
-    <string name="status_battery">%1$s · battery %2$d%%</string>
-    <string name="status_charging">%1$s · battery %2$d%% (charging)</string>
     <string name="stopped_text">Open the app and scan the receiver\'s code again.</string>
     <string name="stopped_title">NextPult stopped sending</string>
     <string name="tap_to_hide">Tap to hide</string>
@@ -169,7 +164,6 @@
     <string name="you">You</string>
     <string name="copy_code">Copy %1$s</string>
     <string name="guide">Server setup guide</string>
-    <string name="guide_detail">Create your own Firebase project and Worker</string>
     <string name="guide_offer">Not created yet? Follow the step-by-step guide</string>
     <string name="guide_step">Step %1$d of %2$d</string>
     <string name="next">Next</string>
@@ -224,10 +218,11 @@
     <string name="inbox_on">Until then, NextPult gets messages from your server.</string>
     <string name="inbox_missing">Your server has no backup inbox yet. Deploy the new version from the README on GitHub to get messages even when Google does not deliver them.</string>
     <string name="check_fixed">Google was not delivering to this phone, but NextPult got it to reconnect. Messages come through again.</string>
-    <string name="need_free">HyperOS may freeze NextPult while the screen is off. Set its battery use to No restrictions.</string>
-    <string name="need_autostart">HyperOS has Autostart switched off for NextPult, so messages may not arrive while the app is closed.</string>
-    <string name="open_autostart">Open Autostart</string>
-    <string name="need_store">HyperOS may be blocking Google’s network. Set the battery use of Google Play Store to No restrictions.</string>
-    <string name="open_battery">Open battery settings</string>
     <string name="google_frozen">HyperOS is free to freeze Google Play services while the screen is off, which is the likely cause. Android does not let NextPult change that.</string>
+    <string name="need_title">Turn these on so no message is missed</string>
+    <string name="own_battery">Battery use of NextPult</string>
+    <string name="play_battery">Battery use of Google Play Store</string>
+    <string name="no_limits">Choose No restrictions</string>
+    <string name="autostart">Autostart</string>
+    <string name="turn_on">Turn it on for NextPult</string>
 </resources>

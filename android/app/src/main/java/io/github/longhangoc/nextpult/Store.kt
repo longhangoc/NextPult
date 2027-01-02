@@ -63,7 +63,7 @@ class Store(private val context: Context) {
 
     /** The sender does send signals, but none has arrived for a while. */
     fun senderQuiet() = role == "recv" && peerToken != null && senderSeen > 0 && senderBattery >= 0 &&
-        System.currentTimeMillis() - senderSeen > QUIET_AFTER
+        System.currentTimeMillis() - senderSeen > LOST_AFTER
     var senderBattery: Int
         get() = prefs.getInt("senderBattery", -1)
         set(v) = prefs.edit().putInt("senderBattery", v).apply()

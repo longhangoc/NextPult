@@ -43,6 +43,7 @@ fun checkConnection(context: Context): String {
         first
     }
     if (fault == Fault.PHONE && store.role == "recv") googleFails(context, store)
+    val inboxStatus = if (fault == Fault.SERVER) null else fetchInbox(context) // also brings the sender's last signal
     val answer = context.getString(
         when {
             fault == Fault.SERVER -> R.string.check_server
@@ -54,7 +55,7 @@ fun checkConnection(context: Context): String {
         },
         store.peerName ?: context.getString(R.string.the_sender),
     )
-    val inbox = when (if (fault == Fault.SERVER) null else fetchInbox(context)) {
+    val inbox = when (inboxStatus) {
         200 -> R.string.inbox_on.takeIf { fault == Fault.PHONE }
         404 -> R.string.inbox_missing
         else -> null

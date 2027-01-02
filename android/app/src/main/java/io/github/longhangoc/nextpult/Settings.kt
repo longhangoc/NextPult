@@ -64,7 +64,7 @@ private fun PageColumn(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Item(icon: ImageVector, title: String, detail: String? = null, onClick: () -> Unit) {
+fun Item(icon: ImageVector, title: String, detail: String? = null, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = detail?.let { { Text(it) } },
@@ -104,19 +104,14 @@ fun MainActivity.browse(url: String) {
 @Composable
 fun SettingsMenu(activity: MainActivity, go: (Page) -> Unit) = PageColumn {
     Panel {
-        if (activity.store.role == "recv") {
-            Item(ImageVector.vectorResource(R.drawable.ic_server), stringResource(R.string.guide), stringResource(R.string.guide_detail)) { go(Page.GUIDE) }
-        }
         Item(Icons.Filled.Settings, stringResource(R.string.app_settings), stringResource(R.string.app_settings_detail)) { go(Page.APP) }
         Item(Icons.Filled.Info, stringResource(R.string.about), stringResource(R.string.about_detail)) { go(Page.ABOUT) }
         Item(ImageVector.vectorResource(R.drawable.ic_download), stringResource(R.string.update_app), stringResource(R.string.update_detail)) { checkForUpdate(activity) }
-        Item(ImageVector.vectorResource(R.drawable.ic_code), stringResource(R.string.source_code), "longhangoc/NextPult") { activity.browse(SOURCE) }
-        Item(Icons.AutoMirrored.Filled.List, stringResource(R.string.libraries), stringResource(R.string.libraries_detail)) { go(Page.LIBRARIES) }
     }
 }
 
 @Composable
-fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
+fun AppSettings(activity: MainActivity, tick: Int, onGuide: () -> Unit) = PageColumn {
     val store = activity.store
     val role = remember(tick) { store.role }
     val theme = remember(tick) { store.theme }
@@ -167,6 +162,7 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
             if (paired) Item(Icons.Filled.Check, stringResource(R.string.check_connection), stringResource(if (activity.busy) R.string.checking else R.string.check_detail)) { activity.checkConnection() }
             url?.let { WorkerLink(stringResource(R.string.server), it, Modifier.padding(horizontal = 16.dp)) }
             Item(ImageVector.vectorResource(R.drawable.ic_server), stringResource(R.string.change_server)) { changing = !changing }
+            Item(Icons.Filled.Info, stringResource(R.string.guide), onClick = onGuide)
         }
         if (showCode && url != null) PairingCode(activity, tick, url)
         if (changing) ServerForm(activity, "") // empty, or the field would reveal the hidden address
@@ -206,7 +202,7 @@ fun AppSettings(activity: MainActivity, tick: Int) = PageColumn {
 }
 
 @Composable
-fun About(activity: MainActivity) = PageColumn {
+fun About(activity: MainActivity, onLibraries: () -> Unit) = PageColumn {
     val version = remember { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AppMark(88.dp)
@@ -221,6 +217,10 @@ fun About(activity: MainActivity) = PageColumn {
         Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.privacy_e2e))
         Text(stringResource(R.string.privacy_history))
+    }
+    Panel {
+        Item(ImageVector.vectorResource(R.drawable.ic_code), stringResource(R.string.source_code), "longhangoc/NextPult") { activity.browse(SOURCE) }
+        Item(Icons.AutoMirrored.Filled.List, stringResource(R.string.libraries), stringResource(R.string.libraries_detail)) { onLibraries() }
     }
 }
 

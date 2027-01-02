@@ -21,7 +21,6 @@
     <string name="channel_mirror">Thông báo nhận</string>
     <string name="channel_replied">Đã trả lời hộ</string>
     <string name="channel_sending">Đang gửi</string>
-    <string name="channel_status">Trạng thái máy gửi</string>
     <string name="check_network">Kiểm tra mạng và ghép đôi.</string>
     <string name="choose_apps">Ứng dụng được chuyển (%1$d)</string>
     <string name="choose_role">Máy này dùng để làm gì?</string>
@@ -56,8 +55,6 @@
     <string name="forward_from">Chuyển thông báo của</string>
     <string name="getting_code">Đang lấy mã ghép đôi...</string>
     <string name="grant_access">Cấp quyền đọc thông báo</string>
-    <string name="has_error">Có lỗi</string>
-    <string name="healthy">Bình thường</string>
     <string name="hide_address">Ẩn địa chỉ máy chủ</string>
     <string name="install_failed">Không cài được bản cập nhật</string>
     <string name="is_receiver">Đang là máy nhận</string>
@@ -141,8 +138,6 @@
     <string name="state_sending">đang gửi</string>
     <string name="state_sent">đã gửi</string>
     <string name="state_waiting">chờ máy gửi</string>
-    <string name="status_battery">%1$s · pin %2$d%%</string>
-    <string name="status_charging">%1$s · pin %2$d%% (đang sạc)</string>
     <string name="stopped_text">Mở app và quét lại mã trên máy nhận.</string>
     <string name="stopped_title">NextPult đã ngừng gửi</string>
     <string name="tap_to_hide">Bấm để ẩn</string>
@@ -168,7 +163,6 @@
     <string name="you">Bạn</string>
     <string name="copy_code">Sao chép %1$s</string>
     <string name="guide">Hướng dẫn tạo máy chủ</string>
-    <string name="guide_detail">Tạo dự án Firebase và Worker của riêng bạn</string>
     <string name="guide_offer">Chưa tạo? Xem hướng dẫn từng bước</string>
     <string name="guide_step">Bước %1$d/%2$d</string>
     <string name="next">Tiếp</string>
@@ -223,10 +217,11 @@
     <string name="inbox_on">Trong lúc chờ, NextPult lấy tin từ máy chủ của bạn.</string>
     <string name="inbox_missing">Máy chủ của bạn chưa có hộp thư dự phòng. Hãy triển khai bản mới theo README trên GitHub để vẫn nhận được tin khi Google không chuyển.</string>
     <string name="check_fixed">Google vừa không chuyển được tin tới máy này, nhưng NextPult đã nối lại được. Giờ tin tới bình thường.</string>
-    <string name="need_free">HyperOS có thể đóng băng NextPult khi tắt màn hình. Hãy chọn Không hạn chế trong phần pin.</string>
-    <string name="need_autostart">HyperOS đang tắt Tự khởi chạy của NextPult, nên tin có thể không tới khi app đã đóng.</string>
-    <string name="open_autostart">Mở Tự khởi chạy</string>
-    <string name="need_store">Có thể HyperOS đang chặn mạng của Google. Hãy đặt pin của Cửa hàng Google Play thành Không hạn chế.</string>
-    <string name="open_battery">Mở cài đặt pin</string>
     <string name="google_frozen">HyperOS đang được phép đóng băng Dịch vụ Google Play khi tắt màn hình, nhiều khả năng đây là nguyên nhân. Android không cho NextPult tự sửa chỗ này.</string>
+    <string name="need_title">Bật thêm để không lỡ tin</string>
+    <string name="own_battery">Pin của NextPult</string>
+    <string name="play_battery">Pin của Cửa hàng Google Play</string>
+    <string name="no_limits">Chọn Không hạn chế</string>
+    <string name="autostart">Tự khởi chạy</string>
+    <string name="turn_on">Bật cho NextPult</string>
 </resources>
