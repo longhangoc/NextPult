@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.longhangoc.nextpult"
         minSdk = 26
         targetSdk = 36
-        versionCode = 36
-        versionName = "1.1.2"
+        versionCode = 37
+        versionName = "1.1.3"
     }
     buildFeatures { compose = true }
     androidResources { 
