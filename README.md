@@ -74,3 +74,6 @@ then lock the app in the recent apps screen. Chinese ROMs also need **Basic Goog
 cd worker && npm ci && npm test
 cd android && ./gradlew testDebugUnitTest assembleDebug
 ```
+
+## License
+[MIT](LICENSE)

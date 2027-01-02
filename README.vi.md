@@ -69,3 +69,6 @@ rồi khoá app trong màn hình đa nhiệm. ROM nội địa còn phải bật
 cd worker && npm ci && npm test
 cd android && ./gradlew testDebugUnitTest assembleDebug
 ```
+
+## Giấy phép
+[MIT](LICENSE)
