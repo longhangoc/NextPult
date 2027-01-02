@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 while (true) {
                     delay(15_000)
                     if (store.bypass) fetchInbox(applicationContext)
+                    runOnUiThread { tick++ } // "3 minutes ago" goes on counting
                 }
             }
         }

@@ -19,18 +19,23 @@ private fun alarm(context: Context, target: Class<out BroadcastReceiver>, delay:
         .setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, pending)
 }
 
+/** Null when Android does not know the level; it then answers with a meaningless number. */
+fun battery(context: Context): Msg.Ping? {
+    val manager = context.getSystemService(BatteryManager::class.java)
+    val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    return if (level in 0..100) Msg.Ping(level, manager.isCharging) else null
+}
+
 /** On the sending phone: says "still here" with the battery level. */
 class Heartbeat : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = Store(context)
         if (store.role != "send" || store.pairing == null) return // stops by not rescheduling
         schedule(context)
-        val battery = context.getSystemService(BatteryManager::class.java)
-        val ping = Msg.Ping(battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), battery.isCharging)
         val done = goAsync()
         thread {
             try {
-                sendNow(context, "ping", ping)
+                sendNow(context, "ping", battery(context) ?: Msg.Ping(-1, false))
             } finally {
                 done.finish()
             }
@@ -74,12 +79,14 @@ class Watchdog : BroadcastReceiver() {
     }
 }
 
-fun onPing(context: Context, ping: Msg.Ping) {
+/** [warn]: only a signal of its own warns, or every message would bring the warning back. */
+fun onBattery(context: Context, ping: Msg.Ping, warn: Boolean) {
     val store = Store(context)
     store.senderBattery = ping.battery
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.cancel("lost", 0)
     if (isLow(ping)) {
+        if (!warn) return
         val name = store.peerName ?: context.getString(R.string.sender)
         context.show("battery", context.getString(R.string.battery_low, name), context.getString(R.string.battery_left, ping.battery), quiet = true)
     } else {

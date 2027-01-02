@@ -40,7 +40,7 @@ class Receiver : FirebaseMessagingService() {
         store.pushSeen = System.currentTimeMillis()
         // Counted from the last message, so a busy phone is not woken for it.
         Watchdog.schedule(this, if (msg is Msg.Hello) 20_000 else SIGNAL_EVERY)
-        if (store.claim(payload)) receive(this, msg, message.sentTime.takeIf { it > 0 } ?: store.pushSeen)
+        if (store.claim(payload)) receive(this, msg, message.sentTime.takeIf { it > 0 } ?: store.pushSeen, battery = batteryOf(payload, key))
     }
 
     override fun onNewToken(token: String) {
@@ -49,11 +49,13 @@ class Receiver : FirebaseMessagingService() {
 }
 
 /** Handles a message from the sender, sent at [at], on the receiving phone. [read]: seen over there meanwhile. */
-fun receive(context: Context, msg: Msg, at: Long, read: Boolean = false) {
+fun receive(context: Context, msg: Msg, at: Long, read: Boolean = false, battery: Msg.Ping? = null) {
     val store = Store(context)
     val now = System.currentTimeMillis()
     val sent = minOf(at, now)
-    store.senderSeen = maxOf(store.senderSeen, sent)
+    // A message fetched late must not bring back an older battery level.
+    if (battery != null && (sent >= store.senderSeen || store.senderSeen > now)) onBattery(context, battery, warn = msg is Msg.Ping)
+    store.senderSeen = lastContact(store.senderSeen, sent, now)
     when (msg) {
         is Msg.Note -> {
             if (read) {
@@ -77,7 +79,6 @@ fun receive(context: Context, msg: Msg, at: Long, read: Boolean = false) {
             val older = manager.activeNotifications.filter { it.notification.`when` <= sent }
             goneTags(older.mapNotNull { it.tag }, msg.id).forEach { manager.cancel(it, 0) }
         }
-        is Msg.Ping -> onPing(context, msg)
         is Msg.Icon -> History.icon(context, msg.pkg)?.let { file ->
             runCatching { file.writeBytes(Base64.getDecoder().decode(msg.data)) }
             store.changed()
@@ -92,6 +93,7 @@ fun receive(context: Context, msg: Msg, at: Long, read: Boolean = false) {
         } else {
             replyFailed(context, msg.rid, msg.reason)
         }
+        is Msg.Ping -> Unit // its battery level is all it brings
         is Msg.Reply, is Msg.Welcome, is Msg.Check -> Unit // not for the receiving phone
     }
 }

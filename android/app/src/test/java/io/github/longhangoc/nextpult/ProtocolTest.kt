@@ -21,6 +21,28 @@ class ProtocolTest {
         assertNotEquals(seal(note, key), seal(note, key))
     }
 
+    @Test fun everyMessageCanCarryTheBattery() {
+        val battery = Msg.Ping(62, true)
+        assertEquals(battery, batteryOf(seal(note, key, battery), key))
+        assertEquals(note, open(seal(note, key, battery), key))
+        assertEquals(battery, batteryOf(seal(battery, key), key))
+        assertNull(batteryOf(seal(note, key), key)) // from an older version
+        assertEquals(Msg.Ping(9, false), batteryOf(seal(Msg.Ping(9, false), key, battery), key)) // its own level wins
+        assertNull(batteryOf(seal(Msg.Ping(-1, false), key), key)) // the phone does not know
+        assertEquals("none", priority(Msg.Ping(-1, false)))
+        val long = note.copy(text = "ơ".repeat(5000))
+        assertEquals(battery, batteryOf(seal(long, key, battery), key)) // the text is cut, not the battery
+        val icon = Msg.Icon("a.b", "A".repeat(2400))
+        assertEquals(icon, open(seal(icon, key, battery), key)) // an icon has no room to spare
+    }
+
+    @Test fun theLastContactIsNeverInTheFuture() {
+        assertEquals(900L, lastContact(seen = 500, sent = 900, now = 1000))
+        assertEquals(900L, lastContact(seen = 900, sent = 500, now = 1000))
+        assertEquals(1000L, lastContact(seen = 500, sent = 5000, now = 1000))
+        assertEquals(1000L, lastContact(seen = 9000, sent = 500, now = 1000)) // this phone's clock was set back
+    }
+
     @Test fun wrongKeyOrGarbage() {
         assertNull(open(seal(note, key), ByteArray(32)))
         for (bad in listOf("", "abc", "!!!", Base64.getEncoder().encodeToString(ByteArray(64)))) assertNull(open(bad, key))

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -384,6 +385,7 @@ private fun Status(activity: MainActivity, tick: Int) {
             else -> activity.getString(R.string.not_paired)
         }
     }
+    val paired = remember(tick) { store.target() != null }
     val healthy = error == null && !blocked && !quiet && !bypass
     val seen = remember(tick) { store.senderSeen }
     val battery = remember(tick) { store.senderBattery }
@@ -400,12 +402,23 @@ private fun Status(activity: MainActivity, tick: Int) {
                 Text(connection, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (store.role == "recv" && seen > 0 && battery >= 0) {
-                        stringResource(R.string.sender_line, battery, DateUtils.getRelativeTimeSpanString(seen).toString())
+                        // Written out, because Android calls it "0 minutes ago", or "in 0 minutes" after the clock was set back.
+                        val recent = System.currentTimeMillis() - seen < 60_000
+                        stringResource(R.string.sender_line, battery, if (recent) stringResource(R.string.just_now) else DateUtils.getRelativeTimeSpanString(seen).toString())
                     } else {
                         event ?: stringResource(if (store.role == "send") R.string.nothing_sent else R.string.nothing_received)
                     },
                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                 )
+            }
+            if (paired && !quiet && !bypass) {
+                IconButton({ activity.checkConnection() }, enabled = !activity.busy) {
+                    if (activity.busy) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Filled.Refresh, stringResource(R.string.check_connection), tint = colors.primary)
+                    }
+                }
             }
         }
         if (bypass) Text(stringResource(R.string.bypass_text), style = MaterialTheme.typography.bodyMedium)

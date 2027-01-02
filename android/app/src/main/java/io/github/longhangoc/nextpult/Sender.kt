@@ -325,13 +325,16 @@ private fun press(context: Context, button: Reply, text: String) {
     button.intent.send(context, 0, fill)
 }
 
+private fun sealFor(context: Context, msg: Msg, target: Pairing) =
+    seal(msg, target.key, if (Store(context).role == "send") battery(context) else null)
+
 /**
  * Messages are sent straight away, because phones hold background jobs back while locked;
  * the queue is only the fallback. Must not run on the main thread.
  */
 fun sendNow(context: Context, name: String, msg: Msg, rid: String? = null) {
     val target = Store(context).target() ?: return
-    val sealed = seal(msg, target.key)
+    val sealed = sealFor(context, msg, target)
     // Replies come from a broadcast, which Android ends after 10 seconds; a repeat is recognised by its id.
     val status = runCatching { post(target, sealed, if (msg is Msg.Reply) 4_000 else 8_000, Store(context).box(), priority(msg)) }.getOrNull()
     if (status == 200) {
@@ -397,7 +400,7 @@ fun request(url: String, body: JSONObject, timeout: Int): Pair<Int, String> {
 fun enqueue(context: Context, name: String, msg: Msg, iconMark: String? = null, rid: String? = null, sealed: String? = null) {
     val target = Store(context).target() ?: return
     val data = workDataOf(
-        "payload" to (sealed ?: seal(msg, target.key)), "pair" to pairId(target), "at" to System.currentTimeMillis(),
+        "payload" to (sealed ?: sealFor(context, msg, target)), "pair" to pairId(target), "at" to System.currentTimeMillis(),
         "icon" to iconMark, "rid" to rid, "note" to (msg is Msg.Note), "priority" to priority(msg),
     )
     // Ordinary jobs wait out Doze until the screen comes on; expedited ones run at once.

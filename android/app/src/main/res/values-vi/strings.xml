@@ -123,7 +123,8 @@
     <string name="send">Gửi</string>
     <string name="send_test">Gửi thử</string>
     <string name="sender">Máy gửi</string>
-    <string name="sender_line">Máy gửi: pin %1$d%% · liên lạc %2$s</string>
+    <string name="just_now">vừa xong</string>
+    <string name="sender_line">Pin %1$d%% · liên lạc %2$s</string>
     <string name="sending_title">NextPult đang gửi</string>
     <string name="server">Máy chủ</string>
     <string name="server_refused">Máy chủ từ chối tin (mã %1$d)</string>

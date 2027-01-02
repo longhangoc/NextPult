@@ -30,15 +30,28 @@ private const val NONCE = 12
 private const val TAG = 16
 private const val MAX_PLAIN = 2500 - NONCE - TAG // FCM data messages cap out around 4 KB after base64
 
-fun seal(msg: Msg, key: ByteArray): String {
+/** [battery]: the sender's level at this moment, carried by whatever it sends anyway. */
+fun seal(msg: Msg, key: ByteArray, battery: Msg.Ping? = null): String {
     val nonce = ByteArray(NONCE).also { SecureRandom().nextBytes(it) }
-    return Base64.getEncoder().encodeToString(nonce + cipher(Cipher.ENCRYPT_MODE, key, nonce).doFinal(encode(msg)))
+    return Base64.getEncoder().encodeToString(nonce + cipher(Cipher.ENCRYPT_MODE, key, nonce).doFinal(encode(msg, battery)))
 }
 
-fun open(payload: String, key: ByteArray): Msg? = runCatching {
+private fun read(payload: String, key: ByteArray): JSONObject {
     val bytes = Base64.getDecoder().decode(payload)
     val plain = cipher(Cipher.DECRYPT_MODE, key, bytes.copyOf(NONCE)).doFinal(bytes, NONCE, bytes.size - NONCE)
-    val j = JSONObject(String(plain, Charsets.UTF_8))
+    return JSONObject(String(plain, Charsets.UTF_8))
+}
+
+/** The battery that came with a message; null if the sender does not know it, or is older than 1.1.4. */
+fun batteryOf(payload: String, key: ByteArray): Msg.Ping? = runCatching {
+    read(payload, key).run { Msg.Ping(getInt("battery"), getBoolean("charging")) }.takeIf { it.battery in 0..100 }
+}.getOrNull()
+
+/** When the sender was last heard from. Never in the future, even after this phone's clock was set back. */
+fun lastContact(seen: Long, sent: Long, now: Long) = minOf(now, maxOf(minOf(seen, now), sent))
+
+fun open(payload: String, key: ByteArray): Msg? = runCatching {
+    val j = read(payload, key)
     when (j.getString("type")) {
         "note" -> Msg.Note(
             j.getString("id"), j.getString("pkg"), j.getString("app"), j.getString("title"), j.getString("text"),
@@ -102,8 +115,10 @@ fun goneLater(batch: List<Msg>, i: Int): Boolean {
 /** False if [seal] would have to cut something out of [msg]. */
 fun fits(msg: Msg) = toJson(msg).toString().toByteArray().size <= MAX_PLAIN
 
-private fun encode(msg: Msg): ByteArray {
+private fun encode(msg: Msg, battery: Msg.Ping?): ByteArray {
     val json = toJson(msg)
+    // An icon already fills the message, and a signal has its own.
+    if (battery != null && msg !is Msg.Icon && msg !is Msg.Ping) json.put("battery", battery.battery).put("charging", battery.charging)
     while (true) {
         val bytes = json.toString().toByteArray()
         val over = bytes.size - MAX_PLAIN
@@ -349,7 +364,7 @@ fun priority(msg: Msg): String? = when (msg) {
     else -> null
 }
 
-fun isLow(ping: Msg.Ping) = ping.battery <= LOW_BATTERY && !ping.charging
+fun isLow(ping: Msg.Ping) = ping.battery in 0..LOW_BATTERY && !ping.charging
 
 enum class SetupFile { SERVICES, ACCOUNT } // google-services.json and the service account key
 

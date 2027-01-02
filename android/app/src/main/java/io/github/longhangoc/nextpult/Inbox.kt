@@ -31,9 +31,9 @@ private fun fetch(context: Context): Int? {
         if (store.key?.contentEquals(key) != true) return status // paired again meanwhile
         val now = System.currentTimeMillis()
         val new = if (skip) emptyList() else mail.filter { store.claim(it.payload) }
-        val messages = new.mapNotNull { item -> open(item.payload, key)?.let { it to item.age } }
+        val messages = new.mapNotNull { item -> open(item.payload, key)?.let { Triple(it, item.age, batteryOf(item.payload, key)) } }
         val batch = messages.map { it.first }
-        messages.forEachIndexed { i, (msg, age) -> receive(context, msg, now - age, goneLater(batch, i)) }
+        messages.forEachIndexed { i, (msg, age, battery) -> receive(context, msg, now - age, goneLater(batch, i), battery) }
         // Only these are sent for immediate delivery every time.
         if (messages.any { (msg, age) -> msg is Msg.Note && age > LATE }) googleFails(context, store)
         store.inboxAt = mail.lastOrNull()?.n ?: maxOf(store.inboxAt, 0)

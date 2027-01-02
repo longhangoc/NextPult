@@ -124,7 +124,8 @@
     <string name="send">Send</string>
     <string name="send_test">Send test</string>
     <string name="sender">Sender</string>
-    <string name="sender_line">Sender: battery %1$d%% · last contact %2$s</string>
+    <string name="just_now">just now</string>
+    <string name="sender_line">Battery %1$d%% · last contact %2$s</string>
     <string name="sending_title">NextPult is sending</string>
     <string name="server">Server</string>
     <string name="server_refused">The server refused the message (code %1$d)</string>
