@@ -15,12 +15,32 @@ Bản mới về sau cài ngay trong app: **Cài đặt** → **Cập nhật ứ
 
 Máy nhận có trình hướng dẫn từng bước cho phần dưới: **Cài đặt → Hướng dẫn tạo máy chủ**.
 
-## 1. Tạo dự án Firebase
-1. Vào https://console.firebase.google.com, tạo dự án (không cần Google Analytics).
-2. Thêm app **Android** với tên gói `io.github.longhangoc.nextpult`, tải `google-services.json`.
-3. Project settings → **Service accounts** → **Generate new private key**, tải file khoá.
+Các hình dưới đây là minh hoạ, trang thật có thể hơi khác. Số trong hình khớp với số trong lời.
 
-<!-- Ảnh cần chụp: tạo dự án, thêm app Android, tạo khoá -->
+## 1. Tạo dự án Firebase
+
+### Tạo dự án
+Mở https://console.firebase.google.com và tạo dự án mới.
+1. Đặt tên tuỳ ý.
+2. Tắt Google Analytics.
+3. Bấm **Create project** (Tạo dự án).
+
+<img src="android/app/src/main/res/drawable-nodpi/guide_project.webp" width="380" alt="Tạo dự án Firebase: 1 tên dự án, 2 tắt Google Analytics, 3 Create project">
+
+### Thêm app Android
+Trong **Project settings** (Cài đặt dự án), chọn **Add app** (Thêm ứng dụng), rồi biểu tượng Android.
+1. Dán tên gói `io.github.longhangoc.nextpult`.
+2. Bấm **Register app** (Đăng ký ứng dụng).
+3. Tải `google-services.json`. Bỏ qua các bước còn lại.
+
+<img src="android/app/src/main/res/drawable-nodpi/guide_app.webp" width="380" alt="Thêm app Android: 1 tên gói, 2 Register app, 3 tải google-services.json">
+
+### Tạo khoá
+1. Trong **Project settings**, mở **Service accounts** (Tài khoản dịch vụ).
+2. Bấm **Generate new private key** (Tạo khoá riêng tư mới).
+3. Bấm **Generate key** (Tạo khoá) để tải file khoá.
+
+<img src="android/app/src/main/res/drawable-nodpi/guide_key.webp" width="380" alt="Tạo khoá: 1 Service accounts, 2 Generate new private key, 3 Generate key">
 
 File khoá là bí mật: không gửi cho ai, dán xong thì xoá.
 
@@ -28,11 +48,15 @@ File khoá là bí mật: không gửi cho ai, dán xong thì xoá.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/longhangoc/NextPult/tree/main/worker)
 
-Dán nội dung hai file vào:
-- `GOOGLE_SERVICES`: `google-services.json`
-- `SERVICE_ACCOUNT`: file khoá
+Bấm nút trên và đăng nhập Cloudflare.
+1. Chọn tài khoản GitHub, hoặc kết nối nếu chưa có.
+2. Dán toàn bộ nội dung `google-services.json` vào `GOOGLE_SERVICES`.
+3. Dán toàn bộ nội dung file khoá vào `SERVICE_ACCOUNT`.
+4. Bấm **Create and deploy**, đợi vài phút.
 
-<!-- Ảnh cần chụp: form Deploy, trang Variables and Secrets -->
+<img src="android/app/src/main/res/drawable-nodpi/guide_deploy.webp" width="380" alt="Triển khai: 1 Git account, 2 GOOGLE_SERVICES, 3 SERVICE_ACCOUNT, 4 Create and deploy">
+
+Địa chỉ máy chủ (đuôi `workers.dev`) nằm ở Cloudflare → Workers & Pages → Worker của bạn.
 
 Nếu cần sửa sau này: Cloudflare → Workers & Pages → Worker của bạn → Settings → Variables and Secrets.
 
@@ -49,7 +73,9 @@ Worker giữ một bản đã mã hoá của mỗi tin, tối đa khoảng một
 2. **Máy gửi:** cài app, chọn **Gửi thông báo đi**, quét mã đang hiện trên máy nhận.
 3. Trên máy gửi: cấp quyền đọc thông báo, cho phép chạy nền, chọn ứng dụng được chuyển, bấm **Gửi thử**.
 
-<!-- Ảnh cần chụp: chọn vai trò, mã QR trên máy nhận, màn hình máy gửi -->
+Trang `https://<worker>/` trông như sau. Mở ở màn hình khác thì quét mã (1), mở ngay trên máy nhận thì bấm dòng chữ (2).
+
+<img src="android/app/src/main/res/drawable-nodpi/guide_connect.webp" width="380" alt="Trang máy chủ: 1 mã QR, 2 dòng chữ mở NextPult">
 
 Nếu không bật được quyền đọc thông báo (Android 13+): Thông tin ứng dụng → ⋮ → **Cho phép cài đặt bị hạn chế**.
 

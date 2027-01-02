@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -36,6 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -101,10 +106,12 @@ private fun Step(activity: MainActivity, step: Int) {
         0 -> Text(stringResource(R.string.guide_start_text))
         1 -> {
             Text(stringResource(R.string.guide_project_text))
+            Picture(R.drawable.guide_project)
             Open(R.string.guide_open_firebase, CONSOLE)
         }
         2 -> {
             Text(stringResource(R.string.guide_app_text))
+            Picture(R.drawable.guide_app)
             var copied by remember { mutableStateOf(false) }
             OutlinedButton({ activity.copySecret(OWN_PACKAGE); copied = true }, Modifier.fillMaxWidth()) {
                 Text(stringResource(if (copied) R.string.guide_copied else R.string.guide_copy_package))
@@ -113,19 +120,30 @@ private fun Step(activity: MainActivity, step: Int) {
         }
         3 -> {
             Text(stringResource(R.string.guide_key_text))
+            Picture(R.drawable.guide_key)
             Open(R.string.guide_open_keys, "$CONSOLE/project/_/settings/serviceaccounts/adminsdk")
         }
         4 -> {
             Text(stringResource(R.string.guide_deploy_text))
+            Picture(R.drawable.guide_deploy)
             Open(R.string.guide_open_deploy, DEPLOY)
             CopyFile(activity, SetupFile.SERVICES, "GOOGLE_SERVICES", R.string.guide_pick_services)
             CopyFile(activity, SetupFile.ACCOUNT, "SERVICE_ACCOUNT", R.string.guide_pick_account)
         }
         else -> {
             Text(stringResource(R.string.guide_connect_text))
+            Picture(R.drawable.guide_connect)
             ServerForm(activity, "")
         }
     }
+}
+
+/** The numbers in the picture match the numbered lines above it. */
+@Composable
+private fun Picture(image: Int) {
+    // The text already says everything the picture shows, so a screen reader only needs the caption.
+    Image(painterResource(image), null, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillWidth)
+    Text(stringResource(R.string.guide_picture), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Picks a downloaded file, checks it and puts it on the clipboard, ready to paste into [field]. */
